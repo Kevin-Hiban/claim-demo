@@ -450,7 +450,7 @@ function vNew(){
  ${d.id&&d.reason?`<p class="note bad" style="margin-bottom:12px">退件原因：${esc(d.reason)}</p>`:""}
  <div class="types" role="group" aria-label="請款類型">${Object.entries(TYPES).map(([k,x])=>`<button type="button" data-type="${k}" aria-pressed="${k===t}"><b>${x.n}</b><span>${x.d}</span></button>`).join("")}</div>
  <form id="form" class="form2" novalidate>
- <div class="card grid">${payee}${F("month","報帳月份",`<select id="i-month">${opt(monthOpts(),d.month)}</select>`,"m6")}
+ <div class="card grid">${payee}${F("month","報帳月份",`<select id="i-month">${opt(monthOpts(),d.month)}</select><p class="hint">這筆錢要算在哪個月的帳，通常不用改。</p>`,"m6")}
  ${t==="vendor"||t==="labor"?F("due","匯款期限",`<select id="i-due">${opt(DUE,d.due)}</select>`,"m6"):""}</div>
  <div class="card"><h3 class="sec">請款內容</h3><div class="lines"><div class="lh" aria-hidden="true"><span></span><span>#</span>${COLS.map(c=>`<span>${c}${REQ}</span>`).join("")}</div>${d.lines.map(lineRow).join("")}</div>
  <button type="button" class="add" data-act="addLine"><b aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.6"><path d="M8 1v14M1 8h14"/></svg></b>新增</button>
