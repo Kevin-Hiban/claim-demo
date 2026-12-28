@@ -114,7 +114,7 @@ dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .item p{font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
 /* 狀態 */
 .st{display:inline-block;border-radius:5px;padding:1px 9px;font-size:14px;font-weight:700;white-space:nowrap}
-.st.review{background:var(--gray-l);color:#42515b}.st.topay{background:var(--warn-l);color:var(--warn)}
+.st.review{background:var(--gray-l);color:#42515b}.st.amtrev{background:var(--pri-l);color:var(--pri-d)}.st.docrev{background:#ece8f7;color:#4b3a86}.st.topay{background:var(--warn-l);color:var(--warn)}
 .st.paid{background:var(--ok-l);color:var(--ok)}.st.closed{background:var(--ok-l);color:var(--ok)}.st.returned{background:var(--bad-l);color:var(--bad)}
 /* 清單 */
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -143,6 +143,19 @@ tr.click{cursor:pointer}tr.click:hover{background:#f4f9fb}
 .foot>div{max-width:1240px;margin:auto;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .foot .t{margin-right:auto}.foot input{width:170px!important}
 .foot label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+/* 審核 */
+.det>dl{margin-top:18px!important}.det>.hist{margin-top:18px}
+#dlg.wide{width:min(860px,calc(100vw - 24px))}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.steps li{border-top:4px solid var(--line);padding-top:6px;font-size:14px;color:var(--mute);line-height:1.45}
+.steps b{display:block;font-size:15px}.steps li.done{border-color:var(--ok)}.steps li.done b{color:var(--ok)}
+.steps li.now{border-color:var(--pri)}.steps li.now b{color:var(--pri-d)}.steps li.back{border-color:var(--bad)}.steps li.back b{color:var(--bad)}
+.rv{border:1px solid var(--line);border-radius:9px;padding:14px 16px;margin-top:10px}
+.rv.on{border-color:var(--ok)}
+.rv .h{display:flex;gap:14px;align-items:baseline;font-weight:700;font-size:17px}.rv .h span{margin-right:auto;overflow-wrap:anywhere}.rv .h b{font-size:21px}
+.rv .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 24px;margin-top:8px}.rv .g>ul{margin:0}.rv .files li:first-child{border-top:0;padding-top:0}
+.rv .note{margin-top:8px}.rv .chk{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-weight:700!important}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}.quick .btn{min-height:40px;padding:5px 12px;font-size:15px}
 /* 明細 */
 dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px));max-height:90vh;color:inherit;box-shadow:0 20px 60px #0005}
 dialog::backdrop{background:#0b1a22a6}
@@ -162,6 +175,7 @@ dialog::backdrop{background:#0b1a22a6}
  .lx{padding:12px 14px}.lx .f,.lx .f.s{flex:1 1 40%}.lx .f.inv,.lx .f.at{flex:1 1 100%}
 }
 @media(max-width:820px){
+ .rv .g{grid-template-columns:minmax(0,1fr)}.steps b{font-size:14px}.steps li{font-size:13px}
  .top{padding:10px 14px}.top h1{width:100%}.top h1 small{display:block;margin:0}
  .roles{width:100%}.roles button{flex:1;padding:6px}
  nav div{padding:0 8px}nav button{padding:12px 9px;font-size:15px}.user{width:100%}.user span{margin-right:auto}.gate{margin-top:0}.gate .card{padding:18px}
@@ -195,7 +209,7 @@ dialog::backdrop{background:#0b1a22a6}
 <script>
 "use strict";
 /* ---------- 基本設定 ---------- */
-const KEY="claim-prototype-v3";
+const KEY="claim-prototype-v4";
 const SKEY="claim-prototype-session";
 /* 人員的所屬單位選單（和費用歸屬單位分開，不含補助機關） */
 const UNIT=["桃園志X中心","蜂X數位商店","希X股份有限公司"];
@@ -205,7 +219,11 @@ const TYPES={
  labor:{n:"講師／工讀費",d:"有勞報單，匯給本人",pay:1},
  petty:{n:"零用金",d:"已用零用金付清",pay:0},
  record:{n:"只登錄不請款",d:"轉帳代繳、公司已付",pay:0}};
-const ST={review:"待審核",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
+const ST={amtrev:"待審金額",docrev:"待審書面",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
+/* 兩道審核：會計審金額 → 會計行政審書面 */
+const STAGE={
+ acct:{st:"amtrev",key:"amt",n:"審核金額",tick:"金額與單據相符",sub:"核對每一筆的金額、數量和單據。通過後交給會計行政審核書面。",why:["金額和單據不符","數量或單價有誤","發票重複請款","勞報單金額需確認"]},
+ admin:{st:"docrev",key:"doc",n:"審核書面",tick:"書面資料齊全、正確",sub:"會計已確認金額。這一關核對附件、發票號碼、類別和科目，通過後交給出納匯款。",why:["缺發票或收據照片","附件看不清楚","發票號碼和照片不符","類別或科目選錯"]}};
 const PROOF={invoice:"有發票號碼",receipt:"收據",none:"無單據"};
 const ORG={
  "桃園志X中心":["辦公室行政","場地租金及場地維護","教育訓練","組織管理","特色方案","創新志願服務","行銷宣傳","外督會議","志工隊管理","設施設備費(社X局財產)","志X辦公室人事費用"],
@@ -241,12 +259,14 @@ function seed(){
  const now=today().slice(-2), day=n=>pad(Math.min(n,Number(now)));
  const A="桃園志X中心";
  const L=(org,cat,sub,acct,title,desc,amount,o={})=>({org,cat,sub,acct,title,desc,amount,qty:1,unit:"式",proof:o.inv?"invoice":"receipt",inv:[],laborNo:"",files:[],split:false,share:false,...o});
+ const seedOk=(c,k)=>{const t=c.lines[0].date,w=k==="amt"?"會計 李小芬":"會計行政 林大同";(c.ok??={})[k]={t,w};c.hist.push({t,w,a:k==="amt"?"審核金額通過":"審核書面通過"})};
  const mk=(m,d,by,type,status,lines,o={})=>{
   const date=m+"-"+(m===M?day(d):pad(d));
   lines.forEach(l=>{l.date=date;if(type==="labor")l.proof="labor"});
   const c={id:++id,by,type,month:m,payee:type==="advance"?by:"",due:DUE[0],note:"",status,payDate:"",lines,hist:[{t:date,w:by,a:"送出申請"}],...o};
   if(!o.nofile)nameFiles(lines.map(l=>({...l,files:[{ext:"pdf"}]}))).forEach((n,i)=>lines[i].files=n.map(name=>({name})));
-  if(["topay","paid","closed"].includes(status))c.hist.push({t:date,w:"會計行政 林大同",a:"審核通過"});
+  if(["topay","paid","closed"].includes(status)){seedOk(c,"amt");seedOk(c,"doc")}
+  if(status==="docrev")seedOk(c,"amt");
   if(status==="paid")c.hist.push({t:c.payDate,w:"出納 張小華",a:"已匯款"});
   return total(c)};
  const claims=[
@@ -260,11 +280,11 @@ function seed(){
   mk(M,8,"林大同","labor","topay",[L(A,"教育訓練","在X訓練","鐘點費","講師費","在X訓練3小時",6000,{qty:3,unit:"小時"})],{payee:"講師甲"}),
   mk(M,8,"林大同","labor","topay",[L(A,"教育訓練","在X訓練","臨聘人力費","工讀費","課程場務8小時",1600,{qty:8,unit:"小時"})],{payee:"工讀生乙"}),
   mk(M,9,"王小明","advance","returned",[L(A,"特色方案","青X互助方案","文具材料費","工作坊材料","美術用品",980,{inv:["BB20000005"]})],{nofile:1}),
-  mk(M,10,"張小華","advance","review",[L(A,"外督會議","","餐費","會議餐點","外督會議午餐",1250,{inv:["BB20000006"]}),L(A,"外督會議","","茶水費","會議飲品","外督會議飲料",420,{inv:["BB20000007"]}),L(A,"外督會議","","交通費","停車費","外督委員停車",90)]),
-  mk(M,10,"陳小美","labor","review",[L(A,"創新志願服務","故X志工培訓","鐘點費","講師費","故事培訓12小時",24000,{qty:12,unit:"小時"})],{payee:"講師丙"}),
-  mk(M,11,"林大同","petty","review",[L(A,"辦公室行政","","郵務費","感謝狀郵資","寄送感謝狀",132,{qty:4,unit:"封"})])];
+  mk(M,10,"張小華","advance","amtrev",[L(A,"外督會議","","餐費","會議餐點","外督會議午餐",1250,{inv:["BB20000006"]}),L(A,"外督會議","","茶水費","會議飲品","外督會議飲料",420,{inv:["BB20000007"]}),L(A,"外督會議","","交通費","停車費","外督委員停車",90)]),
+  mk(M,10,"陳小美","labor","docrev",[L(A,"創新志願服務","故X志工培訓","鐘點費","講師費","故事培訓12小時",24000,{qty:12,unit:"小時"})],{payee:"講師丙"}),
+  mk(M,11,"林大同","petty","amtrev",[L(A,"辦公室行政","","郵務費","感謝狀郵資","寄送感謝狀",132,{qty:4,unit:"封"})])];
  const cnt={};claims.filter(c=>c.type==="labor").forEach(c=>c.lines.forEach(l=>{cnt[l.date]=(cnt[l.date]||0)+1;l.laborNo=dkey(l.date)+pad(cnt[l.date],4)}));
- const r=claims.find(c=>c.status==="returned");r.reason="缺發票照片，請補上後再送出。";r.hist.push({t:r.date,w:"會計行政 林大同",a:"退件："+r.reason});
+ const r=claims.find(c=>c.status==="returned");r.reason="缺發票照片，請補上後再送出。";seedOk(r,"amt");r.hist.push({t:r.date,w:"會計行政 林大同",a:"退件："+r.reason});
  const people=[["王小明",UNIT[0],["staff","acct","admin","cash"]],["陳小美",UNIT[0],["staff"]],["林大同",UNIT[0],["staff","admin"]],["李小芬",UNIT[0],["acct"]],["張小華",UNIT[1],["staff","cash"]]]
   .map(([name,unit,roles],i)=>({id:i+1,name,unit,roles,on:true}));
  return{next:id+1,nextP:people.length+1,people,claims,payees:{"王小明":"000-000000000001","陳小美":"000-000000000002","林大同":"000-000000000003","張小華":"000-000000000004",
@@ -282,10 +302,10 @@ function nameFiles(lines){const used=new Set();return lines.map(l=>l.files.map(f
 let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!D||!D.claims||!D.people)D=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D,(k,v)=>k==="url"?undefined:v))}catch{}};
-const TABS={staff:[["new","填寫請款"],["mine","我的請款"]],acct:[["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
- admin:[["check","待審核"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["paid","已匯紀錄"]]};
+const TABS={staff:[["new","填寫請款"],["mine","我的請款"]],acct:[["check","審核金額"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
+ admin:[["check","審核書面"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["paid","已匯紀錄"]]};
 const RN={staff:"同仁",acct:"會計",admin:"會計行政",cash:"出納"};
-const RD={staff:"填寫請款、查看自己的進度",acct:"核對待匯清單、補匯款帳號、查紀錄",admin:"審核請款單、管理人員帳號",cash:"匯款後標記為已匯款"};
+const RD={staff:"填寫請款、查看自己的進度",acct:"第一關：審核金額，並補匯款帳號",admin:"第二關：審核書面，並管理人員帳號",cash:"兩關都通過後匯款，並標記為已匯款"};
 let ME="",role="",tab="";
 const person=n=>D.people.find(p=>p.name===n), rolesOf=p=>Object.keys(RN).filter(k=>p.roles.includes(k));
 let draft=blank(),errs={},sel=new Set(),open=new Set(),payM="",flt={q:"",m:"",s:""},showAcc=false;
@@ -325,6 +345,7 @@ function vPeople(){
 const lastAdmin=p=>p.on&&p.roles.includes("admin")&&!D.people.some(x=>x!==p&&x.on&&x.roles.includes("admin"));
 function personForm(id){
  const p=D.people.find(x=>x.id===id)||{id:0,name:"",unit:"",roles:["staff"]};
+ $("#dlg").className="";
  $("#dlg").innerHTML=`<form class="det" id="pform" data-id="${p.id}" novalidate><h3>${p.id?"編輯人員":"新增人員"}</h3>
  <div><label class="lab" for="p-name">姓名（就是登入帳號）</label><input id="p-name" maxlength="20" autocomplete="off" value="${esc(p.name)}"><p class="msg" id="pe-name" hidden></p></div>
  <div><label class="lab" for="p-unit">所屬單位</label><select id="p-unit">${opt(UNIT,p.unit,"請選擇")}</select><p class="msg" id="pe-unit" hidden></p></div>
@@ -360,7 +381,7 @@ function render(){
  $("#user").innerHTML=ME?`<span>${esc(ME)}${role&&R.length<2?"・"+RN[role]:""}</span><button data-act="logout">登出</button>`:"";
  if(!role){$("#roles").innerHTML=$("#tabs").innerHTML="";$("#main").innerHTML=ME?vPick():vLogin();return}
  $("#roles").innerHTML=R.map(k=>`<button data-role="${k}" aria-pressed="${k===role}">${RN[k]}</button>`).join("");
- const n={check:D.claims.filter(c=>c.status==="review").length,mine:D.claims.filter(c=>c.by===ME&&c.status==="returned").length};
+ const n={check:D.claims.filter(c=>c.status===STAGE[role]?.st).length,mine:D.claims.filter(c=>c.by===ME&&c.status==="returned").length};
  $("#tabs").innerHTML=TABS[role].map(([k,t])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${t}${n[k]?`（${n[k]}${k==="mine"?" 件待補":""}）`:""}</button>`).join("")
   +`<button data-act="reset">重設假資料</button>`;
  $("#main").innerHTML=({new:vNew,mine:vMine,check:vCheck,all:vAll,people:vPeople,pay:vPay,paid:vPaid})[tab]();
@@ -377,8 +398,8 @@ function vMine(){
  return`<div class="head"><div><h2>我的請款</h2><p class="sub">等待匯款 ${wait.length} 件，共 ${money(sum(wait))}</p></div><button class="btn pri" data-tab="new">填寫請款</button></div>
  ${ret.length?`<p class="note bad" style="margin-bottom:12px">有 ${ret.length} 件被退回，點開看原因，補好後可重新送出。</p>`:""}${table(L,{empty:"還沒有請款紀錄。"})}`}
 function vCheck(){
- const L=D.claims.filter(c=>c.status==="review").sort((a,b)=>-byDate(a,b));
- return`<div class="head"><div><h2>待審核</h2><p class="sub">點一張請款單看內容，再通過或退件。通過後會自動進入待匯清單。</p></div></div>${table(L,{by:1,empty:"目前沒有待審核的請款。"})}`}
+ const g=STAGE[role],L=D.claims.filter(c=>c.status===g.st).sort((a,b)=>-byDate(a,b));
+ return`<div class="head"><div><h2>${g.n}</h2><p class="sub">${g.sub}</p></div><p class="sub">${L.length} 張待審，共 <b class="num">${money(sum(L))}</b></p></div>${table(L,{by:1,empty:"目前沒有要審核的請款單。"})}`}
 function vAll(){
  return`<div class="head"><div><h2>全部紀錄</h2></div></div>
  <div class="bar"><label>搜尋<input id="q" type="search" placeholder="項目、姓名、發票號碼" value="${esc(flt.q)}"></label>
@@ -523,31 +544,61 @@ function submit(){
  const nos=d.type==="labor"?laborNos(d):[],src=d.lines.map(l=>l.share?{...l,files:[]}:l),names=nameFiles(src);
  const lines=src.map((l,i)=>({org:l.org,cat:l.cat,sub:PROJ[l.cat]?l.sub:"",acct:l.acct,title:l.title.trim(),desc:l.desc.trim(),date:l.date,amount:Number(l.amount),qty:Number(l.qty),unit:l.unit,
   proof:d.type==="labor"?"labor":l.proof,inv:usesInv(l)?splitInv(l.invText):[],split:l.split&&dups(d,i).length>0,share:l.share,laborNo:nos[i]||"",files:l.files.map((f,j)=>({...f,name:names[i][j]}))}));
- const c=total({id:d.id||D.next++,by:ME,type:d.type,month:d.month,payee,due:d.due,note:d.note.trim(),status:"review",payDate:"",lines,hist:old?old.hist:[]});
+ const c=total({id:d.id||D.next++,by:ME,type:d.type,month:d.month,payee,due:d.due,note:d.note.trim(),status:"amtrev",payDate:"",lines,hist:old?old.hist:[]});
  log(c,old?"修改後重新送出":"送出申請");
  if(d.type==="vendor"||d.type==="labor")D.kinds[payee]=d.type;
  if(old)D.claims[D.claims.indexOf(old)]=c;else D.claims.push(c);
- save();draft=blank();errs={};go("mine");toast(`已送出 ${lines.length} 筆，等待會計行政審核`)}
+ save();draft=blank();errs={};go("mine");toast(`已送出 ${lines.length} 筆，等待會計審核金額`)}
 
 /* ---------- 明細 ---------- */
+function steps(c){
+ const pay=TYPES[c.type].pay,at={returned:0,amtrev:1,docrev:2,topay:3,paid:4,closed:4}[c.status],k=c.ok||{};
+ const S=[["同仁送出",c.by],["會計審金額",k.amt?.w.split(" ")[1]],["會計行政審書面",k.doc?.w.split(" ")[1]],pay?["出納匯款",roc(c.payDate)]:["結案","不需匯款"]];
+ return`<ol class="steps" aria-label="流程進度">${S.map(([n,w],i)=>{const x=c.status==="returned"?(i?"":"back"):i<at?"done":i===at?"now":"";return`<li class="${x}"${x==="now"||x==="back"?' aria-current="step"':""}><b>${n}</b>${x==="back"?"退回修改中":x==="now"?"進行中":x==="done"?esc(w||"完成"):"未開始"}</li>`}).join("")}</ol>`}
+/* 審核用的單筆內容：會計看金額，會計行政看書面 */
+function reviewItem(c,l,i){
+ const N=[],d=D.claims.flatMap(o=>o.lines.filter(x=>x!==l&&x.inv.some(v=>l.inv.includes(v))).map(x=>`${o.by} ${roc(x.date)}「${x.title}」${money(x.amount)}`));
+ const pf=l.laborNo?"勞報單 "+l.laborNo:l.inv.length?"發票 "+l.inv.join("、"):PROOF[l.proof]||"";
+ if(d.length)N.push(["bad","發票號碼也用在："+d.join("；")+(l.split?"（申請人註明是同一張發票拆成多筆）":"")]);
+ if(l.date.slice(0,7)!==c.month)N.push(["",`費用發生日不在報帳月份（${rocM(c.month)}）`]);
+ let R;
+ if(role==="acct"){R=[["數量",l.qty+" "+l.unit],["平均單價",money(Math.round(l.amount/l.qty*100)/100)],["單據",pf],["說明",l.desc]];
+  if(c.type==="labor"&&l.amount>20000)N.push(["",`超過 2 萬元，扣繳 10% 約 ${money(Math.round(l.amount*.1))}，請確認扣繳與補充保費。`])}
+ else{R=[["單據",pf],["發生日",roc(l.date)],["歸屬單位",l.org],["類別",[l.cat,l.sub].filter(Boolean).join("／")],["會計科目",l.acct],["說明",l.desc]];
+  if(l.proof==="none")N.push(["","申請人選擇「無單據」，請確認原因。"])}
+ const F=l.share?"<li>附件與上一筆共用</li>":l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>";
+ return`<div class="rv"><div class="h"><span>${i+1}. ${esc(l.title)}</span><b class="num">${money(l.amount)}</b></div>
+ <div class="g"><dl>${R.map(([a,b])=>`<dt>${a}</dt><dd class="num">${esc(b)}</dd>`).join("")}</dl><ul class="files">${F}</ul></div>
+ ${N.map(([k,t])=>`<p class="note ${k}">${esc(t)}</p>`).join("")}
+ <label class="chk"><input type="checkbox" data-tick>${STAGE[role].tick}</label></div>`}
 function detail(id){
  const c=D.claims.find(x=>x.id===id);if(!c)return;
  const R=[["申請人",c.by],["類型",TYPES[c.type].n],["收款人",c.payee],["報帳月份",rocM(c.month)],["匯款期限",c.type==="vendor"||c.type==="labor"?c.due:""],["匯款日期",roc(c.payDate)],["備註",c.note]].filter(x=>x[1]);
  let act="";
- if(role==="admin"&&c.status==="review")act=`${c.by===ME?`<p class="note">這張是你自己送出的請款，建議請另一位會計行政審核。</p>`:""}<div class="f" id="why" hidden><label for="reason">退件原因</label><textarea id="reason" rows="2" placeholder="例：第 2 筆缺發票照片"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div><div class="row"><button class="btn bad" data-ret="${c.id}">整張退件</button><button class="btn pri" data-ok="${c.id}">審核通過</button></div>`;
+ const g=STAGE[role],rev=g&&c.status===g.st;
+ if(rev)act=`${c.by===ME?`<p class="note">這張是你自己送出的請款，建議請另一位同事審核。</p>`:""}
+  ${role==="acct"&&c.payee&&!D.payees[c.payee]?`<p class="note">「${esc(c.payee)}」還沒有匯款帳號，審核通過後請到「待匯清單」補上。</p>`:""}
+  <div class="f" id="why" hidden><label for="reason">退件原因</label><div class="quick">${g.why.map(w=>`<button type="button" class="btn" data-why="${w}">${w}</button>`).join("")}</div><textarea id="reason" rows="2" placeholder="點上面的常用原因，或自己輸入，例：第 2 筆缺發票照片"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div>
+  <div class="row"><p class="sub" id="tk" style="margin-right:auto" role="status"></p><button class="btn bad" data-ret="${c.id}">整張退件</button><button class="btn pri" data-ok="${c.id}" disabled>${g.n}通過</button></div>`;
  if(role==="staff"&&c.by===ME&&c.status==="returned")act=`<div class="row"><button class="btn pri" data-edit="${c.id}">修改後重送</button></div>`;
  if(role==="cash"&&c.status==="paid")act=`<div class="row"><button class="btn bad" data-undo="${c.id}">取消已匯款，退回待匯清單</button></div>`;
  const item=(l,i)=>`<div class="item"><div class="h"><span>${i+1}. ${esc(l.title)}</span><b class="num">${money(l.amount)}</b></div>
   <p>${esc(l.desc)}</p><p>${esc([l.org,l.cat,l.sub,l.acct].filter(Boolean).join("／"))}</p><p class="num">${roc(l.date)}　${esc(l.qty+" "+l.unit)}　${l.laborNo?"勞報單 "+l.laborNo:l.inv.length?"發票 "+esc(l.inv.join("、")):PROOF[l.proof]||""}</p>
   ${l.split?`<p class="note" style="margin-top:6px">申請人註明：同一張發票拆成多筆。</p>`:""}${c.type==="labor"&&l.amount>20000?`<p class="note" style="margin-top:6px">超過 2 萬元，請會計確認扣繳與補充保費。</p>`:""}
   ${l.share?`<p>附件與上一筆共用</p>`:`<ul class="files">${l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>"}</ul>`}</div>`;
+ $("#dlg").className=rev?"wide":"";
  $("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>${esc(c.title)}</h3><p class="big num">${money(c.amount)}</p></div><span class="st ${c.status}">${ST[c.status]}</span><button class="btn" data-act="close">關閉</button></div>
  ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}
+ ${steps(c)}
  <dl>${R.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
- <div><b>請款內容，共 ${c.lines.length} 筆</b><div style="margin-top:8px">${c.lines.map(item).join("")}</div></div>
+ <div><b>請款內容，共 ${c.lines.length} 筆</b>${rev&&c.lines.some(l=>l.files.some(f=>!f.url))?`<p class="hint">樣稿的附件只能在剛上傳時開啟，重新整理後只留檔名。</p>`:""}<div style="margin-top:8px">${c.lines.map(rev?(l,i)=>reviewItem(c,l,i):item).join("")}</div></div>
  <ul class="hist">${c.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>${act}</div>`;
- if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0}
+ if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0;if(rev)ticks()}
+/* 每一筆都核對過才能通過 */
+function ticks(){const T=$$("[data-tick]"),n=T.filter(t=>t.checked).length;T.forEach(t=>t.closest(".rv").classList.toggle("on",t.checked));
+ $("#tk").textContent=n<T.length?`已核對 ${n}／${T.length} 筆，全部勾選後才能通過`:`${T.length} 筆都已核對`;$("[data-ok]").disabled=n<T.length}
 function bank(n){
+ $("#dlg").className="";
  $("#dlg").innerHTML=`<form class="det" id="bform" data-n="${esc(n)}"><h3>補匯款帳號：${esc(n)}</h3><div><label for="bk" class="lab">銀行代碼與帳號</label><input id="bk" placeholder="000-000000000000" autocomplete="off"><p class="hint">這是樣稿，請填假帳號。</p><p class="msg" id="bmsg" hidden>格式為 3 碼銀行代碼、連字號、6 到 16 碼帳號</p></div><div class="row"><button type="button" class="btn" data-act="close">取消</button><button class="btn pri">儲存帳號</button></div></form>`;
  $("#dlg").showModal();$("#bk").focus()}
 function csv(){
@@ -559,7 +610,7 @@ function csv(){
 let pickAt=0;
 const find=id=>D.claims.find(c=>c.id===Number(id));
 document.addEventListener("click",ev=>{
- const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-type],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
+ const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-type],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-why],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
  if(x.login)login(x.login);
  else if(x.person)personForm(Number(x.person));
  else if(x.onoff)onoff(Number(x.onoff));
@@ -570,10 +621,13 @@ document.addEventListener("click",ev=>{
  else if(x.open)detail(Number(x.open));
  else if(x.more){open.has(x.more)?open.delete(x.more):open.add(x.more);keep()}
  else if(x.bank)bank(x.bank);
- else if(x.ok){const c=find(x.ok);c.status=TYPES[c.type].pay?"topay":"closed";log(c,"審核通過");save();$("#dlg").close();render();toast(c.status==="topay"?"已通過，進入待匯清單":"已通過並結案")}
+ else if(x.ok){const c=find(x.ok),g=STAGE[role];if(!g||c.status!==g.st)return;
+  (c.ok??={})[g.key]={t:today(),w:whom()};c.status=role==="acct"?"docrev":TYPES[c.type].pay?"topay":"closed";log(c,g.n+"通過");save();$("#dlg").close();render();
+  toast({docrev:"金額通過，交給會計行政審核書面",topay:"書面通過，交給出納匯款",closed:"書面通過，不需匯款，已結案"}[c.status])}
+ else if(x.why){const r=$("#reason");r.value=[r.value.trim(),x.why].filter(Boolean).join("；");$("#rmsg").hidden=true;r.focus()}
  else if(x.ret){const w=$("#why");if(w.hidden){w.hidden=false;b.textContent="確認退件";$("[data-ok]").hidden=true;$("#reason").focus();return}
   const r=$("#reason").value.trim();if(!r){$("#rmsg").hidden=false;$("#reason").focus();return}
-  const c=find(x.ret);c.status="returned";c.reason=r;log(c,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
+  const c=find(x.ret);if(c.status!==STAGE[role]?.st)return;c.status="returned";c.reason=r;log(c,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
  else if(x.edit){const c=find(x.edit);draft={id:c.id,reason:c.reason,type:c.type,month:c.month,payee:c.payee,due:c.due,note:c.note,lines:c.lines.map(l=>({...newLine(),...l,amount:String(l.amount),invText:l.inv.join("\n"),proof:l.proof==="labor"?"invoice":l.proof,files:l.files.map(f=>({ext:f.name.split(".").pop(),...f}))}))};errs={};$("#dlg").close();go("new")}
  else if(x.undo){const c=find(x.undo);c.status="topay";c.payDate="";log(c,"取消已匯款");save();$("#dlg").close();render();toast("已退回待匯清單")}
  else if(x.rm){pull();const[i,j]=x.rm.split("-").map(Number);draft.lines[i].files.splice(j,1);refresh();$(`[data-pick="${i}"]`).focus()}
@@ -595,7 +649,8 @@ document.addEventListener("input",e=>{
  if(e.target.closest("#form")&&e.target.type!=="file"){pull();refresh()}});
 document.addEventListener("change",e=>{
  const t=e.target;
- if(t.id==="fm"||t.id==="fs"){flt[t.id==="fm"?"m":"s"]=t.value;$("#list").innerHTML=allList()}
+ if(t.dataset.tick!==undefined)ticks();
+ else if(t.id==="fm"||t.id==="fs"){flt[t.id==="fm"?"m":"s"]=t.value;$("#list").innerHTML=allList()}
  else if(t.id==="pm"){payM=t.value;keep();$("#pm").focus()}
  else if(t.dataset.sel!==undefined){const k=t.dataset.sel;t.checked?sel.add(k):sel.delete(k);keep();$$("[data-sel]").find(x=>x.dataset.sel===k).focus({preventScroll:true})}
  else if(t.dataset.all!==undefined){sel=new Set(t.checked?groups().filter(g=>D.payees[g.payee]).map(g=>g.k):[]);keep()}
