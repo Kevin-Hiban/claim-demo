@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>請款登打系統（樣稿）</title>
+<style>
+:root{--ink:#1d2a33;--mute:#5b6b76;--line:#d5dde2;--bg:#eef2f4;--card:#fff;--pri:#0f5c73;--pri-d:#0a4456;--pri-l:#e3f0f4;
+--warn:#8a5200;--warn-l:#fff2d9;--bad:#a92b2b;--bad-l:#fdeaea;--ok:#1f6b41;--ok-l:#e4f4ea;--gray-l:#e9edf0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #58a9c0;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden][hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+header{background:var(--pri-d);color:#fff}
+.top{max-width:1240px;margin:auto;padding:14px 20px;display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;margin-right:auto}
+.top h1 small{font-size:13px;font-weight:400;margin-left:10px;color:#bfdbe4}
+.roles{display:flex;background:#06313f;border-radius:8px;padding:4px}
+.roles button{border:0;background:none;color:#d3e6ec;padding:6px 16px;border-radius:6px;min-height:40px}
+.roles button[aria-pressed=true]{background:#fff;color:var(--pri-d);font-weight:700}
+nav{background:#fff;border-bottom:1px solid var(--line)}
+nav div{max-width:1240px;margin:auto;padding:0 20px;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{border:0;background:none;padding:12px 14px;border-bottom:3px solid transparent;white-space:nowrap;color:var(--mute)}
+nav button[aria-current=page]{border-color:var(--pri);color:var(--pri-d);font-weight:700}
+nav [data-act=reset]{margin-left:auto}
+main{max-width:1240px;margin:auto;padding:24px 20px 120px}
+.head{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+.head>div:first-child{margin-right:auto}
+h2{font-size:24px;line-height:1.35}
+.sub{color:var(--mute);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 16px;min-height:44px;white-space:nowrap}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
+.btn.pri:hover{background:var(--pri-d)}
+.btn.bad{color:var(--bad)}
+.btn:disabled{background:var(--gray-l);border-color:var(--line);color:#73808a;cursor:not-allowed}
+.link{border:0;background:none;color:var(--pri);text-decoration:underline;padding:6px 2px}
+/* 登入與人員 */
+.user{display:flex;align-items:center;gap:12px;font-size:15px}
+.user button{border:1px solid #6f9aa8;background:none;color:#fff;border-radius:7px;padding:5px 14px;min-height:40px}
+.gate{max-width:560px;margin:4vh auto 0;display:grid;gap:16px}
+.gate .card{display:grid;gap:14px;padding:26px}
+.gate .btn.pri{width:100%}
+.demo{display:grid;gap:8px}
+.demo button,.pick button{display:flex;gap:2px 14px;flex-wrap:wrap;align-items:baseline;text-align:left;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:48px}
+.demo button:hover,.pick button:hover{border-color:var(--pri);background:var(--pri-l)}
+.demo span,.pick span{color:var(--mute);font-size:14.5px}
+.pick{display:grid;gap:10px}.pick button{display:block;padding:14px 16px}.pick b,.pick span{display:block}.pick b{font-size:18px}
+.rl{border:0;padding:0;margin:0;min-width:0}.rl label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
+.rl input{margin-top:3px!important}.rl small{display:block;color:var(--mute);font-size:14px}
+.tag{display:inline-block;background:var(--pri-l);color:var(--pri-d);border-radius:5px;padding:1px 8px;font-size:14px;margin:0 6px 4px 0;white-space:nowrap}
+tr.off td:not(.x:last-child){color:var(--mute)}
+/* 填單 */
+.types{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.types button{text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.types b{display:block}
+.types span{font-size:13.5px;line-height:1.45;color:var(--mute);display:block}
+.types button[aria-pressed=true]{background:var(--pri-l);border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.f{grid-column:span 2;min-width:0}.f.w3{grid-column:span 3}.f.w6{grid-column:span 6}
+.f label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+.f label i{font-style:normal;font-weight:400;color:var(--mute);font-size:13.5px}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;border:1px solid #9fb0ba;border-radius:7px;padding:8px 10px;min-height:44px;background:#fff}
+textarea{resize:vertical;display:block}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--pri);flex:none;margin:0}
+.err input:not([type=checkbox]),.err select,.err textarea{border-color:var(--bad)!important}
+.msg{font-size:14px;color:var(--bad);margin-top:4px}
+.hint{font-size:14px;color:var(--mute);margin-top:4px}
+.note{background:var(--warn-l);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:15px}
+.note.bad{background:var(--bad-l);color:var(--bad)}.note.ok{background:var(--ok-l);color:var(--ok)}
+.chk{display:flex!important;gap:8px;align-items:center;font-weight:400!important;margin-top:8px;font-size:15px}
+.drop{border:1.5px dashed #9fb0ba;border-radius:8px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.files{list-style:none;padding:0;margin:8px 0 0}
+.files li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px;overflow-wrap:anywhere}
+.files li span{margin-right:auto}
+.files img{width:44px;height:44px;object-fit:cover;border-radius:5px}
+.side{position:sticky;top:16px;display:grid;gap:12px}
+.side dl{margin-top:10px!important}
+.side dl,.det dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}
+dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
+.big{font-size:30px;font-weight:700;line-height:1.3}
+/* 請款內容明細表 */
+.sec{font-size:17px;margin-bottom:12px}
+.form2{display:grid;gap:16px}.form2>*{min-width:0}
+.lines{border:1px solid #aab4bb;border-radius:6px;overflow:hidden}
+.lh,.lr{display:grid;grid-template-columns:44px 36px repeat(7,minmax(0,1fr))}
+.lh{background:#fff;border-bottom:2px solid #aab4bb;font-weight:700;font-size:15px;text-align:center}
+.lh>*{padding:9px 4px;border-left:1px solid #aab4bb}.lh>:first-child{border-left:0}
+.req{color:#c62828;margin-left:3px}
+.ln+.ln{border-top:2px solid #aab4bb}
+.lr>*{border-left:1px solid #aab4bb;padding:12px 8px}.lr>:first-child{border-left:0}
+.lr .del,.lr .no{padding:12px 0;display:flex;justify-content:center;align-items:flex-start}
+.lr .no{line-height:44px}
+.del button{border:0;background:none;width:40px;height:44px;border-radius:6px;display:grid;place-items:center}
+.del button:hover:not(:disabled){background:var(--bad-l);color:var(--bad)}.del button:disabled{color:#a9b4bb;cursor:not-allowed}
+.ln .f{grid-column:auto}.ln .f label{font-size:14px}.lr .f>label{display:none}
+.ln input:not([type=checkbox]):not([type=file]),.ln select,.ln textarea{background:#f3f4f5;border-color:#c3cbd0;font-size:15px;padding:8px}
+.ln input:focus,.ln select:focus,.ln textarea:focus{background:#fff!important}
+.ln .amt input{text-align:right}
+.lx{display:flex;flex-wrap:wrap;gap:12px 16px;padding:12px 16px 14px;background:#f8fafb;border-top:1px dashed #c3cbd0;align-items:flex-start}
+.lx .f{flex:0 0 150px}.lx .f.s{flex-basis:84px}.lx .f.inv{flex-basis:210px}.lx .f.at{flex:1 1 280px}
+.lx .at .btn{min-height:44px}.lx .ln-n{flex:1 0 100%}.lx .ln-n:empty{display:none}
+.add{display:inline-flex;align-items:center;gap:12px;border:0;background:none;color:#1f4fb5;padding:8px 10px;margin-top:12px;border-radius:8px;min-height:48px}
+.add:hover{background:#eef3fd}.add b{width:32px;height:32px;border-radius:50%;background:#dbe6fd;display:grid;place-items:center}
+.end{display:flex;gap:16px 28px;align-items:center;flex-wrap:wrap}.end .t{margin-right:auto}
+.item{border-top:1px solid var(--line);padding:10px 0}.item .h{display:flex;gap:12px;font-weight:700}.item .h span{margin-right:auto;overflow-wrap:anywhere}
+.item p{font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
+/* 狀態 */
+.st{display:inline-block;border-radius:5px;padding:1px 9px;font-size:14px;font-weight:700;white-space:nowrap}
+.st.review{background:var(--gray-l);color:#42515b}.st.topay{background:var(--warn-l);color:var(--warn)}
+.st.paid{background:var(--ok-l);color:var(--ok)}.st.closed{background:var(--ok-l);color:var(--ok)}.st.returned{background:var(--bad-l);color:var(--bad)}
+/* 清單 */
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bar label{font-size:14px;color:var(--mute)}
+.bar select,.bar input{min-width:150px}
+.tw{background:#fff;border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:14px;color:var(--mute);background:#f6f8f9;white-space:nowrap}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+.r{text-align:right;white-space:nowrap}
+.nw{white-space:nowrap}
+td small{display:block;color:var(--mute);font-size:13.5px}
+tr.click{cursor:pointer}tr.click:hover{background:#f4f9fb}
+.empty{padding:36px 20px;text-align:center;color:var(--mute)}
+/* 待匯 */
+.pay{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.pay.sel{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.ph{display:grid;grid-template-columns:24px minmax(0,1.1fr) minmax(0,1.5fr) auto auto;gap:14px;align-items:center;padding:12px 16px}
+.ph small{color:var(--mute);display:block;font-size:14px}
+.ph .amt{font-size:19px;font-weight:700;text-align:right}
+.pd{border-top:1px solid var(--line);padding:0 16px 6px 54px}
+.pd table td{padding:8px 10px 8px 0}.pd td:first-child{width:110px}
+.kind{font-size:14px;color:var(--mute);font-weight:700;margin:20px 0 8px}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 14px #1d2a3314;z-index:5}
+.foot>div{max-width:1240px;margin:auto;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.foot .t{margin-right:auto}.foot input{width:170px!important}
+.foot label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+/* 明細 */
+dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px));max-height:90vh;color:inherit;box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0b1a22a6}
+.det{padding:22px}
+.det h3{font-size:20px;line-height:1.4}
+.det>*+*{margin-top:14px}
+.det .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.hist{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);font-size:14.5px}
+.hist time{color:var(--mute);margin-right:10px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;z-index:20;max-width:90vw}
+@media(max-width:1140px){
+ .lh{display:none}.ln{padding:4px 0}
+ .lr{grid-template-columns:1fr 1fr;gap:12px 10px;padding:8px 14px 14px}.lr>*{border:0;padding:0}
+ .lr .no{order:-2;justify-content:flex-start;font-weight:700}.lr .no::before{content:"第";margin-right:4px}.lr .no::after{content:"筆";margin-left:4px}
+ .lr .del{order:-1;justify-content:flex-end;padding:0}.lr .no{padding:0}
+ .lr .f>label{display:block}.lr .f.wide{grid-column:1/-1}
+ .lx{padding:12px 14px}.lx .f,.lx .f.s{flex:1 1 40%}.lx .f.inv,.lx .f.at{flex:1 1 100%}
+}
+@media(max-width:820px){
+ .top{padding:10px 14px}.top h1{width:100%}.top h1 small{display:block;margin:0}
+ .roles{width:100%}.roles button{flex:1;padding:6px}
+ nav div{padding:0 8px}nav button{padding:12px 9px;font-size:15px}.user{width:100%}.user span{margin-right:auto}.gate{margin-top:0}.gate .card{padding:18px}
+ main{padding:18px 14px 170px}h2{font-size:21px}
+ .types{grid-template-columns:1fr 1fr}.types button{padding:10px 12px}
+ .form{grid-template-columns:minmax(0,1fr)}.side{position:static}.card{padding:16px}
+ .f,.f.w3{grid-column:span 3}.f.m6{grid-column:span 6}.grid{gap:14px 10px}
+ .bar>*{flex:1 1 40%}.bar select,.bar input{min-width:0}
+ .tw.stack thead{display:none}.tw.stack table,.tw.stack tbody{display:block}
+ .tw.stack tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+ .tw.stack td{display:block;border:0;padding:0}
+ .tw.stack td.main{grid-column:1;grid-row:1/span 2}.tw.stack td.amtc{grid-column:2;grid-row:1;font-weight:700}
+ .tw.stack td.stc{grid-column:2;grid-row:2;text-align:right}.tw.stack td.x{grid-column:1/-1;color:var(--mute);font-size:14px}
+ .ph{grid-template-columns:24px minmax(0,1fr) auto;gap:6px 12px}.ph .bank{grid-column:2/-1;grid-row:2}.ph .more{grid-column:2/-1;grid-row:3;justify-self:start}
+ .pd{padding-left:16px}
+ .foot .t{width:100%}.foot>div{gap:8px;padding:10px 14px}.foot label{flex:1}.foot input{width:auto!important;flex:1;min-width:0!important}
+}
+</style>
+</head>
+<body>
+<header><div class="top">
+ <h1>請款登打系統<small>操作畫面樣稿，全部是假資料</small></h1>
+ <div class="roles" role="group" aria-label="切換角色" id="roles"></div>
+ <div class="user" id="user"></div>
+</div></header>
+<nav aria-label="功能" id="nav"><div id="tabs"></div></nav>
+<main id="main"></main>
+<dialog id="dlg" aria-label="詳細視窗"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+/* ---------- 基本設定 ---------- */
+const KEY="claim-prototype-v3";
+const SKEY="claim-prototype-session";
+/* 人員的所屬單位選單（和費用歸屬單位分開，不含補助機關） */
+const UNIT=["桃園志X中心","蜂X數位商店","希X股份有限公司"];
+const TYPES={
+ advance:{n:"同仁代墊",d:"我先付錢，請公司匯還",pay:1},
+ vendor:{n:"廠商匯款",d:"請公司直接匯給廠商",pay:1},
+ labor:{n:"講師／工讀費",d:"有勞報單，匯給本人",pay:1},
+ petty:{n:"零用金",d:"已用零用金付清",pay:0},
+ record:{n:"只登錄不請款",d:"轉帳代繳、公司已付",pay:0}};
+const ST={review:"待審核",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
+const PROOF={invoice:"有發票號碼",receipt:"收據",none:"無單據"};
+const ORG={
+ "桃園志X中心":["辦公室行政","場地租金及場地維護","教育訓練","組織管理","特色方案","創新志願服務","行銷宣傳","外督會議","志工隊管理","設施設備費(社X局財產)","志X辦公室人事費用"],
+ "蜂X數位商店":["蜂X-辦公室行政","商案"],"希X股份有限公司":["辦公室行政"],
+ "婦X局":["115年桃園新XX媒X力"],"衛生X利部":["115高齡暨XX志工XX補助計畫"]};
+/* 只有這幾類需要再選是哪個活動，預算才分得開 */
+const PROJ={"教育訓練":["基X訓練","特X訓練","在X訓練","成X、督X、領X"],
+ "組織管理":["聯X會報","目的機關交X活動","目的機關訪X","運單觀X","運單訪X","防X觀摩"],
+ "特色方案":["高X志工方案","青X互助方案","資X志工方案","企X志工方案","家X志工方案","男X志工方案"],
+ "創新志願服務":["數位防X工作坊","社區關X志工工作坊","故X志工培訓"]};
+const ACCT=["交通費","餐費","茶水費","鐘點費","臨聘人力費","文具材料費","郵務費","電信費","印製費","文宣設計費","廣告費","宣導品","場地設備費","門票費用","保險費","勞保費","健保費","勞工退休金","房租","燈箱租賃","租屋扣繳所得","租屋補充保險費+手續費","104系統費用","設施設備","實習生差旅費","雜支"];
+const DUE=["可於隔月結算","本月內","一週內","活動日前"];
+const UNITS=["式","個","份","張","本","包","盒","箱","桶","封","小時","趟","場","人"];
+
+/* ---------- 工具 ---------- */
+const $=(q,e=document)=>e.querySelector(q), $$=(q,e=document)=>[...e.querySelectorAll(q)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Number(n||0).toLocaleString("en-US");
+const pad=(n,l=2)=>String(n).padStart(l,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const roc=d=>{if(!d)return"";const[y,m,x]=d.split("-");return(y-1911)+"/"+m+"/"+x};
+const rocM=m=>{const[y,x]=m.split("-");return(y-1911)+"年"+Number(x)+"月"};
+const sum=a=>a.reduce((t,c)=>t+c.amount,0);
+const normInv=s=>s.toUpperCase().replace(/[-\s]/g,"");
+const splitInv=s=>String(s||"").split(/[\n,，、;；]+/).map(normInv).filter(Boolean);
+const opt=(list,v,ph)=>(ph?`<option value="">${ph}</option>`:"")+list.map(x=>{const[k,n]=Array.isArray(x)?x:[x,x];return`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`}).join("");
+let toastT;function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3200)}
+
+/* ---------- 假資料 ---------- */
+function seed(){
+ const back=n=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
+ const M=back(0),P=back(1);let id=0;
+ const now=today().slice(-2), day=n=>pad(Math.min(n,Number(now)));
+ const A="桃園志X中心";
+ const L=(org,cat,sub,acct,title,desc,amount,o={})=>({org,cat,sub,acct,title,desc,amount,qty:1,unit:"式",proof:o.inv?"invoice":"receipt",inv:[],laborNo:"",files:[],split:false,share:false,...o});
+ const mk=(m,d,by,type,status,lines,o={})=>{
+  const date=m+"-"+(m===M?day(d):pad(d));
+  lines.forEach(l=>{l.date=date;if(type==="labor")l.proof="labor"});
+  const c={id:++id,by,type,month:m,payee:type==="advance"?by:"",due:DUE[0],note:"",status,payDate:"",lines,hist:[{t:date,w:by,a:"送出申請"}],...o};
+  if(!o.nofile)nameFiles(lines.map(l=>({...l,files:[{ext:"pdf"}]}))).forEach((n,i)=>lines[i].files=n.map(name=>({name})));
+  if(["topay","paid","closed"].includes(status))c.hist.push({t:date,w:"會計行政 林大同",a:"審核通過"});
+  if(status==="paid")c.hist.push({t:c.payDate,w:"出納 張小華",a:"已匯款"});
+  return total(c)};
+ const claims=[
+  mk(P,6,"王小明","advance","paid",[L(A,"教育訓練","基X訓練","餐費","基X訓練便當","學員午餐40份",3200,{inv:["AA10000001"],qty:40,unit:"個"})],{payDate:P+"-25"}),
+  mk(P,12,"陳小美","vendor","topay",[L(A,"行銷宣傳","","印製費","活動海報","海報印刷",8600,{inv:["AA10000002"]})],{payee:"範例印刷行"}),
+  mk(P,18,"林大同","petty","closed",[L(A,"辦公室行政","","郵務費","公文郵資","寄送開課公文",724,{qty:15,unit:"封"})]),
+  mk(M,2,"王小明","advance","topay",[L(A,"辦公室行政","","文具材料費","A4影印紙","辦公室用紙",450,{inv:["BB20000001"],qty:5,unit:"包"})]),
+  mk(M,3,"王小明","advance","topay",[L(A,"組織管理","聯X會報","茶水費","會議茶點","聯X會報茶點",1860,{inv:["BB20000002"]}),L(A,"組織管理","聯X會報","交通費","計程車","載送會議物資",320)]),
+  mk(M,4,"陳小美","vendor","topay",[L(A,"組織管理","防X觀摩","交通費","遊覽車租賃","防X觀摩接送",18000,{inv:["BB20000003"],unit:"趟"})],{payee:"範例交通公司",due:"活動日前"}),
+  mk(M,5,"張小華","vendor","topay",[L("蜂X數位商店","商案","","廣告費","社群廣告","廣告素材製作",12000,{inv:["BB20000004"]})],{payee:"新合作廠商",due:"本月內"}),
+  mk(M,8,"林大同","labor","topay",[L(A,"教育訓練","在X訓練","鐘點費","講師費","在X訓練3小時",6000,{qty:3,unit:"小時"})],{payee:"講師甲"}),
+  mk(M,8,"林大同","labor","topay",[L(A,"教育訓練","在X訓練","臨聘人力費","工讀費","課程場務8小時",1600,{qty:8,unit:"小時"})],{payee:"工讀生乙"}),
+  mk(M,9,"王小明","advance","returned",[L(A,"特色方案","青X互助方案","文具材料費","工作坊材料","美術用品",980,{inv:["BB20000005"]})],{nofile:1}),
+  mk(M,10,"張小華","advance","review",[L(A,"外督會議","","餐費","會議餐點","外督會議午餐",1250,{inv:["BB20000006"]}),L(A,"外督會議","","茶水費","會議飲品","外督會議飲料",420,{inv:["BB20000007"]}),L(A,"外督會議","","交通費","停車費","外督委員停車",90)]),
+  mk(M,10,"陳小美","labor","review",[L(A,"創新志願服務","故X志工培訓","鐘點費","講師費","故事培訓12小時",24000,{qty:12,unit:"小時"})],{payee:"講師丙"}),
+  mk(M,11,"林大同","petty","review",[L(A,"辦公室行政","","郵務費","感謝狀郵資","寄送感謝狀",132,{qty:4,unit:"封"})])];
+ const cnt={};claims.filter(c=>c.type==="labor").forEach(c=>c.lines.forEach(l=>{cnt[l.date]=(cnt[l.date]||0)+1;l.laborNo=dkey(l.date)+pad(cnt[l.date],4)}));
+ const r=claims.find(c=>c.status==="returned");r.reason="缺發票照片，請補上後再送出。";r.hist.push({t:r.date,w:"會計行政 林大同",a:"退件："+r.reason});
+ const people=[["王小明",UNIT[0],["staff","acct","admin","cash"]],["陳小美",UNIT[0],["staff"]],["林大同",UNIT[0],["staff","admin"]],["李小芬",UNIT[0],["acct"]],["張小華",UNIT[1],["staff","cash"]]]
+  .map(([name,unit,roles],i)=>({id:i+1,name,unit,roles,on:true}));
+ return{next:id+1,nextP:people.length+1,people,claims,payees:{"王小明":"000-000000000001","陳小美":"000-000000000002","林大同":"000-000000000003","張小華":"000-000000000004",
+  "範例印刷行":"000-000000000011","範例交通公司":"000-000000000012","講師甲":"000-000000000021","工讀生乙":"000-000000000022","講師丙":"000-000000000023"},
+  kinds:{"範例印刷行":"vendor","範例交通公司":"vendor","新合作廠商":"vendor","講師甲":"labor","工讀生乙":"labor","講師丙":"labor"}}}
+const dkey=d=>roc(d).replaceAll("/","");
+/* 整張單的標題、日期、金額由明細算出 */
+function total(c){c.amount=sum(c.lines);c.date=c.lines[0].date;c.title=c.lines[0].title+(c.lines.length>1?` 等 ${c.lines.length} 筆`:"");return c}
+/* 檔名：日期-項目-$金額，同一張單內不重複 */
+function nameFiles(lines){const used=new Set();return lines.map(l=>l.files.map(f=>{
+ const b=dkey(l.date)+"-"+((l.title||"").trim()||"未填項目").replace(/[\\/:*?"<>|\r\n]/g,"")+"-$"+(Number(l.amount)||0);
+ let n=b,i=2;while(used.has(n))n=b+"-"+i++;used.add(n);return n+"."+(f.ext||"pdf")}))}
+
+/* ---------- 狀態 ---------- */
+let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!D||!D.claims||!D.people)D=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D,(k,v)=>k==="url"?undefined:v))}catch{}};
+const TABS={staff:[["new","填寫請款"],["mine","我的請款"]],acct:[["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
+ admin:[["check","待審核"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["paid","已匯紀錄"]]};
+const RN={staff:"同仁",acct:"會計",admin:"會計行政",cash:"出納"};
+const RD={staff:"填寫請款、查看自己的進度",acct:"核對待匯清單、補匯款帳號、查紀錄",admin:"審核請款單、管理人員帳號",cash:"匯款後標記為已匯款"};
+let ME="",role="",tab="";
+const person=n=>D.people.find(p=>p.name===n), rolesOf=p=>Object.keys(RN).filter(k=>p.roles.includes(k));
+let draft=blank(),errs={},sel=new Set(),open=new Set(),payM="",flt={q:"",m:"",s:""},showAcc=false;
+function newLine(){return{title:"",org:person(ME)?.unit||UNIT[0],cat:"",sub:"",acct:"",date:today(),desc:"",amount:"",qty:1,unit:"式",proof:"invoice",invText:"",split:false,share:false,laborNo:"",files:[]}}
+function blank(){return{type:"advance",month:today().slice(0,7),payee:"",due:DUE[0],note:"",lines:[newLine()]}}
+const months=()=>[...new Set(D.claims.map(c=>c.month))].sort().reverse();
+const whom=()=>role==="staff"?ME:RN[role]+" "+ME;
+const log=(c,a)=>c.hist.push({t:today(),w:whom(),a});
+
+/* ---------- 登入 ---------- */
+const keepSession=()=>{try{ME?sessionStorage.setItem(SKEY,JSON.stringify({me:ME,role})):sessionStorage.removeItem(SKEY)}catch{}};
+function clean(){draft=blank();errs={};sel.clear();open.clear();payM="";flt={q:"",m:"",s:""};showAcc=false}
+function login(name){
+ const n=name.trim(),p=person(n),m=!n?"請輸入姓名":!p?"找不到這個帳號。請確認姓名，或請會計行政新增。":!p.on?"這個帳號已停用，請洽會計行政。":"";
+ if(m){$("#lmsg").textContent=m;$("#lmsg").hidden=false;$("#acc").setAttribute("aria-invalid",true);$("#acc").focus();return}
+ ME=p.name;role="";tab="";clean();const R=rolesOf(p);
+ if(R.length===1)enter(R[0]);else{keepSession();render();scrollTo(0,0);$(".pick button").focus()}}
+function enter(r){if(!person(ME)?.roles.includes(r))return;if(tab==="new")pull();role=r;sel.clear();showAcc=false;keepSession();go(TABS[r][0][0])}
+function logout(){
+ if(tab==="new")pull();
+ if(draft.lines.some(l=>l.title.trim()||l.amount||l.files.length)&&!confirm("還有沒送出的請款內容，登出後會清除。要登出嗎？"))return;
+ leave()}
+function leave(){ME="";role="";tab="";clean();keepSession();render();scrollTo(0,0);$("#acc").focus()}
+/* 帳號被停用或角色被拿掉時，不能停留在原本的畫面 */
+function recheck(){const p=person(ME);if(!p||!p.on)return leave();if(!p.roles.includes(role)){role="";tab=""}keepSession();render()}
+function vLogin(){return`<div class="gate"><form class="card" id="lform" novalidate><h2>登入</h2>
+ <div><label class="lab" for="acc">帳號（姓名）</label><input id="acc" autocomplete="off" aria-describedby="lmsg"><p class="msg" id="lmsg" role="alert" hidden></p></div>
+ <button class="btn pri">登入</button><p class="hint">樣稿沒有設密碼，正式版會加上身分驗證。</p></form>
+ <div class="card"><b>試用帳號，點一下直接登入</b><div class="demo">${D.people.filter(p=>p.on).map(p=>`<button data-login="${esc(p.name)}"><b>${esc(p.name)}</b><span>${rolesOf(p).map(k=>RN[k]).join("、")}</span></button>`).join("")}</div></div></div>`}
+function vPick(){return`<div class="gate"><div class="card"><div><h2>${esc(ME)}，這次要用哪個角色？</h2><p class="sub">進去後，右上角可以隨時切換。</p></div>
+ <div class="pick">${rolesOf(person(ME)).map(k=>`<button data-role="${k}"><b>${RN[k]}</b><span>${RD[k]}</span></button>`).join("")}</div></div></div>`}
+
+/* ---------- 人員設置 ---------- */
+function vPeople(){
+ return`<div class="head"><div><h2>人員設置</h2><p class="sub">姓名就是登入帳號，一個人可以有多個角色。樣稿新增的人員只存在這台電腦。</p></div><button class="btn pri" data-person="0">新增人員</button></div>
+ <div class="tw stack"><table><thead><tr><th>姓名（帳號）</th><th>所屬單位</th><th>角色</th><th>狀態</th><th>操作</th></tr></thead><tbody>${D.people.map(p=>`<tr${p.on?"":' class="off"'}><td class="main nw"><b>${esc(p.name)}</b>${p.name===ME?"（你）":""}</td><td class="x">${esc(p.unit)}</td><td class="x">${rolesOf(p).map(k=>`<span class="tag">${RN[k]}</span>`).join("")}</td><td class="stc"><span class="st ${p.on?"paid":"review"}">${p.on?"使用中":"已停用"}</span></td><td class="x nw"><button class="btn" data-person="${p.id}" aria-label="編輯 ${esc(p.name)}">編輯</button> <button class="btn${p.on?" bad":""}" data-onoff="${p.id}" aria-label="${p.on?"停用":"啟用"} ${esc(p.name)}">${p.on?"停用":"啟用"}</button></td></tr>`).join("")}</tbody></table></div>`}
+const lastAdmin=p=>p.on&&p.roles.includes("admin")&&!D.people.some(x=>x!==p&&x.on&&x.roles.includes("admin"));
+function personForm(id){
+ const p=D.people.find(x=>x.id===id)||{id:0,name:"",unit:"",roles:["staff"]};
+ $("#dlg").innerHTML=`<form class="det" id="pform" data-id="${p.id}" novalidate><h3>${p.id?"編輯人員":"新增人員"}</h3>
+ <div><label class="lab" for="p-name">姓名（就是登入帳號）</label><input id="p-name" maxlength="20" autocomplete="off" value="${esc(p.name)}"><p class="msg" id="pe-name" hidden></p></div>
+ <div><label class="lab" for="p-unit">所屬單位</label><select id="p-unit">${opt(UNIT,p.unit,"請選擇")}</select><p class="msg" id="pe-unit" hidden></p></div>
+ <fieldset class="rl"><legend class="lab">角色（可複選）</legend>${Object.keys(RN).map(k=>`<label><input type="checkbox" name="p-role" value="${k}"${p.roles.includes(k)?" checked":""}><span>${RN[k]}<small>${RD[k]}</small></span></label>`).join("")}</fieldset><p class="msg" id="pe-roles" hidden></p>
+ <div class="row"><button type="button" class="btn" data-act="close">取消</button><button class="btn pri">儲存</button></div></form>`;
+ $("#dlg").showModal();$("#dlg").scrollTop=0;$("#p-name").focus()}
+function savePerson(id){
+ const p=D.people.find(x=>x.id===id),name=$("#p-name").value.trim(),unit=$("#p-unit").value,roles=$$("[name=p-role]:checked").map(x=>x.value),e={},ren=p&&p.name!==name;
+ if(!name)e.name="請填寫姓名";else if(D.people.some(x=>x!==p&&x.name===name))e.name="已經有同名的帳號，請加註區別，例如「王小明（行銷）」";
+ else if(ren&&D.payees[name])e.name="這個名字已有別人的匯款帳號，請加註區別";
+ if(!unit)e.unit="請選擇所屬單位";
+ if(!roles.length)e.roles="請至少選一個角色";else if(p&&lastAdmin(p)&&!roles.includes("admin"))e.roles="至少要留一位會計行政，否則沒有人能管理帳號";
+ for(const k of["name","unit","roles"]){const m=$("#pe-"+k);m.hidden=!e[k];m.textContent=e[k]||""}
+ if(Object.keys(e).length){(e.name?$("#p-name"):e.unit?$("#p-unit"):$("[name=p-role]")).focus();return}
+ if(p){
+  if(ren){const o=p.name; // 改名時，請款單與匯款帳號一起跟著改
+   D.claims.forEach(c=>{if(c.by===o)c.by=name;if(c.type==="advance"&&c.payee===o)c.payee=name});
+   if(D.payees[o]){D.payees[name]=D.payees[o];if(!D.kinds[o])delete D.payees[o]}
+   if(draft.type==="advance"&&draft.payee===o)draft.payee=name;if(ME===o)ME=name}
+  Object.assign(p,{name,unit,roles})}
+ else D.people.push({id:D.nextP++,name,unit,roles,on:true});
+ save();$("#dlg").close();recheck();toast(p?"已儲存":`已新增 ${name}，可以用這個姓名登入`)}
+function onoff(id){
+ const p=D.people.find(x=>x.id===id);
+ if(p.on){if(p.name===ME){toast("不能停用自己正在使用的帳號");return}
+  if(!confirm(`要停用「${p.name}」嗎？停用後不能登入，過去的請款紀錄會保留。`))return}
+ p.on=!p.on;save();keep();toast(p.on?"已啟用":"已停用");$(`[data-onoff="${id}"]`).focus({preventScroll:true})}
+
+/* ---------- 畫面 ---------- */
+function render(){
+ const p=person(ME),R=p?rolesOf(p):[];
+ $("#nav").hidden=!role;$("#roles").hidden=!role||R.length<2;$("#user").hidden=!ME;
+ $("#user").innerHTML=ME?`<span>${esc(ME)}${role&&R.length<2?"・"+RN[role]:""}</span><button data-act="logout">登出</button>`:"";
+ if(!role){$("#roles").innerHTML=$("#tabs").innerHTML="";$("#main").innerHTML=ME?vPick():vLogin();return}
+ $("#roles").innerHTML=R.map(k=>`<button data-role="${k}" aria-pressed="${k===role}">${RN[k]}</button>`).join("");
+ const n={check:D.claims.filter(c=>c.status==="review").length,mine:D.claims.filter(c=>c.by===ME&&c.status==="returned").length};
+ $("#tabs").innerHTML=TABS[role].map(([k,t])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${t}${n[k]?`（${n[k]}${k==="mine"?" 件待補":""}）`:""}</button>`).join("")
+  +`<button data-act="reset">重設假資料</button>`;
+ $("#main").innerHTML=({new:vNew,mine:vMine,check:vCheck,all:vAll,people:vPeople,pay:vPay,paid:vPaid})[tab]();
+ if(tab==="new")refresh();
+}
+function go(t){tab=t;render();scrollTo(0,0)}
+const table=(list,cols)=>list.length?`<div class="tw stack"><table><thead><tr><th>日期</th><th>請款項目</th>${cols.by?"<th>申請人</th>":""}<th>類型／收款人</th><th class="r">金額</th><th>狀態</th></tr></thead><tbody>${
+ list.map(c=>`<tr class="click" data-open="${c.id}"><td class="nw num x">${roc(c.date)}</td><td class="main"><button class="link" style="text-align:left;padding:0" data-open="${c.id}">${esc(c.title)}</button><small>${esc([...new Set(c.lines.map(l=>l.sub||l.cat))].join("、"))}</small></td>${cols.by?`<td class="nw x">${esc(c.by)}</td>`:""}<td class="x">${TYPES[c.type].n}${c.payee?`<small>${esc(c.payee)}</small>`:""}</td><td class="r num amtc">${money(c.amount)}</td><td class="stc"><span class="st ${c.status}">${ST[c.status]}</span></td></tr>`).join("")
+ }</tbody></table></div>`:`<div class="card empty">${cols.empty}</div>`;
+const byDate=(a,b)=>b.date.localeCompare(a.date)||b.id-a.id;
+
+function vMine(){
+ const L=D.claims.filter(c=>c.by===ME).sort(byDate),wait=L.filter(c=>c.status==="topay"),ret=L.filter(c=>c.status==="returned");
+ return`<div class="head"><div><h2>我的請款</h2><p class="sub">等待匯款 ${wait.length} 件，共 ${money(sum(wait))}</p></div><button class="btn pri" data-tab="new">填寫請款</button></div>
+ ${ret.length?`<p class="note bad" style="margin-bottom:12px">有 ${ret.length} 件被退回，點開看原因，補好後可重新送出。</p>`:""}${table(L,{empty:"還沒有請款紀錄。"})}`}
+function vCheck(){
+ const L=D.claims.filter(c=>c.status==="review").sort((a,b)=>-byDate(a,b));
+ return`<div class="head"><div><h2>待審核</h2><p class="sub">點一張請款單看內容，再通過或退件。通過後會自動進入待匯清單。</p></div></div>${table(L,{by:1,empty:"目前沒有待審核的請款。"})}`}
+function vAll(){
+ return`<div class="head"><div><h2>全部紀錄</h2></div></div>
+ <div class="bar"><label>搜尋<input id="q" type="search" placeholder="項目、姓名、發票號碼" value="${esc(flt.q)}"></label>
+ <label>報帳月份<select id="fm">${opt(months().map(m=>[m,rocM(m)]),flt.m,"全部月份")}</select></label>
+ <label>狀態<select id="fs">${opt(Object.entries(ST),flt.s,"全部狀態")}</select></label></div><div id="list">${allList()}</div>`}
+function allList(){
+ const q=flt.q.trim().toLowerCase(),qi=normInv(flt.q);
+ const L=D.claims.filter(c=>(!flt.m||c.month===flt.m)&&(!flt.s||c.status===flt.s)&&(!q||[c.by,c.payee,...c.lines.flatMap(l=>[l.title,l.desc,l.cat,l.sub,l.acct,l.laborNo])].join(" ").toLowerCase().includes(q)||(qi&&c.lines.some(l=>l.inv.some(i=>i.includes(qi)))))).sort(byDate);
+ return`<p class="sub" style="margin-bottom:8px">${L.length} 張請款單，共 ${money(sum(L))}</p>`+table(L,{by:1,empty:"沒有符合的紀錄，請換個條件。"})}
+
+/* 待匯：直接由請款資料彙整，不靠人工名單 */
+function groups(){
+ const g=new Map();
+ D.claims.filter(c=>c.status==="topay"&&(!payM||c.month===payM)).forEach(c=>{const k=c.type+"|"+c.payee;if(!g.has(k))g.set(k,{k,type:c.type,payee:c.payee,items:[]});g.get(k).items.push(c)});
+ return[...g.values()]}
+function vPay(){
+ const cash=role==="cash",G=groups(),all=G.flatMap(g=>g.items),miss=G.filter(g=>!D.payees[g.payee]),okG=G.filter(g=>D.payees[g.payee]);
+ sel=new Set([...sel].filter(k=>okG.some(g=>g.k===k)));
+ const S=G.filter(g=>sel.has(g.k)),ms=[...new Set(D.claims.filter(c=>c.status==="topay").map(c=>c.month))].sort();
+ return`<div class="head"><div><h2>待匯清單</h2><p class="sub">${G.length} 位收款人，${all.length} 張請款單，共 <b class="num">${money(sum(all))}</b></p></div>
+  <label class="sub">報帳月份<select id="pm">${opt(ms.map(m=>[m,rocM(m)]),payM,"全部未匯（含前月）")}</select></label>
+  <button class="btn" data-act="acc" aria-pressed="${showAcc}">${showAcc?"隱藏帳號":"顯示帳號"}</button><button class="btn" data-act="csv"${G.length?"":" disabled"}>下載清單</button></div>
+ ${miss.length?`<p class="note">${miss.map(g=>esc(g.payee)).join("、")} 沒有匯款帳號，${cash?"請會計補上後才能勾選":"請補上，出納才能匯款"}。</p>`:""}
+ ${!G.length?`<div class="card empty">目前沒有待匯款項。</div>`:cash?`<label class="chk" style="margin:14px 0 0 17px"><input type="checkbox" data-all${okG.length&&S.length===okG.length?" checked":""}>全選可匯款的收款人</label>`:""}
+ ${["advance","vendor","labor"].map(t=>{const L=G.filter(g=>g.type===t);return L.length?`<h3 class="kind">${TYPES[t].n}</h3>`+L.map(payRow).join(""):""}).join("")}
+ ${cash&&G.length?`<div class="foot"><div><div class="t">已選 ${S.length} 位 <b class="big num" style="font-size:22px;margin-left:8px">${money(sum(S.flatMap(g=>g.items)))}</b></div>
+ <label>匯款日期<input type="date" id="pd" value="${today()}" max="${today()}"></label><button class="btn pri" data-act="paid"${S.length?"":" disabled"}>標記為已匯款</button></div></div>`:""}`}
+function payRow(g){
+ const a=D.payees[g.payee],o=open.has(g.k),urg=[...new Set(g.items.map(c=>c.due).filter(d=>d!==DUE[0]))],cur=today().slice(0,7),old=g.items.filter(c=>c.month<cur).length;
+ return`<div class="pay${sel.has(g.k)?" sel":""}"><div class="ph">${role==="cash"?`<input type="checkbox" data-sel="${esc(g.k)}" aria-label="選取 ${esc(g.payee)}"${sel.has(g.k)?" checked":""}${a?"":" disabled"}>`:"<span></span>"}
+ <div><b>${esc(g.payee)}</b>${old?`<small style="color:var(--bad)">含 ${old} 張前月未匯</small>`:""}${urg.length?`<small style="color:var(--warn)">期限：${esc(urg.join("、"))}</small>`:""}</div>
+ <div class="bank num">${a?(showAcc?esc(a):"帳號末四碼 "+esc(a.slice(-4))):role==="acct"?`<button class="btn" data-bank="${esc(g.payee)}">補匯款帳號</button>`:"缺帳號，待會計補上"}</div>
+ <button class="link more" data-more="${esc(g.k)}" aria-expanded="${o}">${o?"收合":"明細"} ${g.items.length} 張</button><div class="amt num">${money(sum(g.items))}</div></div>
+ ${o?`<div class="pd"><table><tbody>${g.items.map(c=>`<tr><td class="nw num">${roc(c.date)}</td><td><button class="link" style="padding:0;text-align:left" data-open="${c.id}">${esc(c.title)}</button></td><td class="r num">${money(c.amount)}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`}
+function vPaid(){const L=D.claims.filter(c=>c.status==="paid").sort((a,b)=>b.payDate.localeCompare(a.payDate)||b.id-a.id);
+ return`<div class="head"><div><h2>已匯紀錄</h2><p class="sub">${L.length} 張請款單，共 ${money(sum(L))}。${role==="cash"?"匯錯或標錯時，點開可取消。":""}</p></div></div>${table(L,{by:1,empty:"還沒有已匯款的紀錄。"})}`}
+
+/* ---------- 填單 ---------- */
+const TRASH='<svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 4.5h16M6 4.5V2h6v2.5M3 4.5V18h12V4.5M7 8v6.5M11 8v6.5"/></svg>';
+const REQ='<span class="req" aria-hidden="true">*</span>';
+const COLS=["請款項目","所屬類別","會計科目","費用發生日","費用歸屬單位","費用說明","請款金額"];
+function F(k,label,html,cls=""){return`<div class="f ${cls}" data-f="${k}"><label for="i-${k}">${label}</label>${html}<p class="msg" id="e-${k}" hidden></p></div>`}
+function vNew(){
+ const d=draft,t=d.type,known=Object.keys(D.kinds).filter(n=>D.kinds[n]===t);
+ const payee=t==="advance"?F("payee","代墊人員",`<select id="i-payee">${opt([...new Set([...D.people.filter(p=>p.on).map(p=>p.name),d.payee||ME])],d.payee||ME)}</select>`,"m6")
+  :t==="vendor"||t==="labor"?F("payee",(t==="vendor"?"廠商名稱":"講師／工讀姓名")+REQ,`<input id="i-payee" list="plist" autocomplete="off" placeholder="選舊名單或直接輸入" value="${esc(d.payee)}"><datalist id="plist">${known.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`,"m6"):"";
+ return`<div class="head"><div><h2>${d.id?"修改請款":"填寫請款"}</h2><p class="sub">同一位收款人的多筆費用，可以一次填在同一張請款單。</p></div></div>
+ ${d.id&&d.reason?`<p class="note bad" style="margin-bottom:12px">退件原因：${esc(d.reason)}</p>`:""}
+ <div class="types" role="group" aria-label="請款類型">${Object.entries(TYPES).map(([k,x])=>`<button type="button" data-type="${k}" aria-pressed="${k===t}"><b>${x.n}</b><span>${x.d}</span></button>`).join("")}</div>
+ <form id="form" class="form2" novalidate>
+ <div class="card grid">${payee}${F("month","報帳月份",`<select id="i-month">${opt(monthOpts(),d.month)}</select>`,"m6")}
+ ${t==="vendor"||t==="labor"?F("due","匯款期限",`<select id="i-due">${opt(DUE,d.due)}</select>`,"m6"):""}</div>
+ <div class="card"><h3 class="sec">請款內容</h3><div class="lines"><div class="lh" aria-hidden="true"><span></span><span>#</span>${COLS.map(c=>`<span>${c}${REQ}</span>`).join("")}</div>${d.lines.map(lineRow).join("")}</div>
+ <button type="button" class="add" data-act="addLine"><b aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.6"><path d="M8 1v14M1 8h14"/></svg></b>新增</button>
+ <input type="file" id="i-files" accept="image/*,.pdf" multiple hidden></div>
+ <div class="card grid">${F("note","備註（可不填）",`<textarea id="i-note" rows="2" maxlength="200">${esc(d.note)}</textarea>`,"w6")}</div>
+ <div id="s-note"></div>
+ <div class="card end"><div class="t"><p class="sub" id="s-cnt"></p><p class="big num" id="s-amt"></p></div>
+ ${d.id?`<button class="btn" type="button" data-act="cancelEdit">放棄修改</button>`:""}<button class="btn pri" type="submit">${d.id?"重新送出":"送出請款"}</button></div></form>`}
+function lineRow(l,i){
+ const t=draft.type,k=n=>i+"-"+n,L=j=>COLS[j]+REQ,proj=PROJ[l.cat];
+ const cats=`<option value="">請選擇</option>`+Object.entries(ORG).map(([o,cs])=>`<optgroup label="${esc(o)}">${cs.map(c=>`<option value="${esc(o+"|"+c)}"${o===l.org&&c===l.cat?" selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("");
+ return`<div class="ln" role="group" aria-label="第 ${i+1} 筆"><div class="lr">
+ <div class="del"><button type="button" data-del="${i}" aria-label="刪除第 ${i+1} 筆" title="${draft.lines.length>1?"刪除這一筆":"至少要有一筆"}"${draft.lines.length>1?"":" disabled"}>${TRASH}</button></div><div class="no num">${i+1}</div>
+ ${F(k("title"),L(0),`<input id="i-${k("title")}" maxlength="40" placeholder="請輸入文字" value="${esc(l.title)}">`,"wide")}
+ ${F(k("cat"),L(1),`<select id="i-${k("cat")}">${cats}</select>`)}
+ ${F(k("acct"),L(2),`<select id="i-${k("acct")}">${opt(ACCT,l.acct,"請選擇")}</select>`)}
+ ${F(k("date"),L(3),`<input type="date" id="i-${k("date")}" value="${l.date}">`)}
+ ${F(k("org"),L(4),`<select id="i-${k("org")}">${opt(Object.keys(ORG),l.org)}</select>`)}
+ ${F(k("desc"),L(5),`<input id="i-${k("desc")}" maxlength="80" placeholder="請輸入文字" value="${esc(l.desc)}">`,"wide")}
+ ${F(k("amount"),L(6),`<input id="i-${k("amount")}" inputmode="numeric" placeholder="0" value="${esc(l.amount)}">`,"amt wide")}
+ </div><div class="lx">
+ ${proj?F(k("sub"),"活動／方案"+REQ,`<select id="i-${k("sub")}">${opt(proj,l.sub,"請選擇")}</select>`):""}
+ ${F(k("qty"),"數量",`<input id="i-${k("qty")}" inputmode="decimal" value="${esc(l.qty)}">`,"s")}
+ ${F(k("unit"),"單位",`<select id="i-${k("unit")}">${opt(UNITS,l.unit)}</select>`,"s")}
+ ${t==="labor"?"":F(k("proof"),"單據種類",`<select id="i-${k("proof")}">${opt(Object.entries(PROOF),l.proof)}</select>`)}
+ ${usesInv(l)?F(k("inv"),"發票號碼"+REQ,`<textarea id="i-${k("inv")}" rows="1" placeholder="AB12345678，多張請換行">${esc(l.invText)}</textarea><label class="chk" id="sb-${i}" hidden><input type="checkbox" id="i-${k("split")}"${l.split?" checked":""}>同一張發票拆成多筆</label>`,"inv"):""}
+ <div class="f at" data-f="${k("files")}"><span class="lab" style="font-size:14px">${t==="labor"?"勞報單掃描檔":"單據附件"}</span><button type="button" class="btn" data-pick="${i}"${l.share?" hidden":""}>拍照或選檔案</button>
+ ${i?`<label class="chk"><input type="checkbox" id="i-${k("share")}"${l.share?" checked":""}>和上一筆共用附件</label>`:""}<ul class="files" id="fl-${i}"></ul><p class="msg" id="e-${k("files")}" hidden></p></div>
+ <div class="ln-n" id="n-${i}"></div></div></div>`}
+function monthOpts(){const b=new Date();b.setDate(1);const r=new Set([draft.month]);for(let i=-1;i<12;i++){const d=new Date(b.getFullYear(),b.getMonth()-i,1);r.add(d.getFullYear()+"-"+pad(d.getMonth()+1))}return[...r].sort().reverse().map(m=>[m,rocM(m)])}
+const half=s=>s.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[$,\s]/g,"");
+function pull(){ // 讀回表單內容
+ for(const k of["month","payee","due","note"]){const e=$("#i-"+k);if(e)draft[k]=e.value}
+ draft.lines.forEach((l,i)=>{const g=n=>$(`#i-${i}-${n}`);
+  for(const n of["title","acct","date","desc","sub","qty","unit","proof"])if(g(n))l[n]=g(n).value;
+  if(g("amount"))l.amount=half(g("amount").value);if(g("inv"))l.invText=g("inv").value;
+  if(g("split"))l.split=g("split").checked;if(g("share"))l.share=g("share").checked})}
+const usesInv=l=>draft.type!=="labor"&&l.proof==="invoice";
+/* 找出已用過同一張發票的紀錄：其他請款單，以及這張單前面的列 */
+function dups(d,i){const l=d.lines[i];if(!usesInv(l))return[];const v=splitInv(l.invText),hit=a=>a.some(x=>v.includes(x));
+ return[...D.claims.filter(c=>c.id!==d.id).flatMap(c=>c.lines.filter(x=>hit(x.inv)).map(x=>`${c.by} ${roc(x.date)}「${x.title}」${money(x.amount)}`)),
+  ...d.lines.slice(0,i).flatMap((x,j)=>usesInv(x)&&hit(splitInv(x.invText))?[`這張單的第 ${j+1} 筆`]:[])]}
+function laborNos(d){const used=D.claims.filter(c=>c.id!==d.id).flatMap(c=>c.lines.map(l=>l.laborNo)),keep=l=>l.laborNo&&l.date&&l.laborNo.startsWith(dkey(l.date));
+ d.lines.forEach(l=>{if(keep(l))used.push(l.laborNo)});
+ return d.lines.map(l=>{if(!l.date)return"";if(keep(l))return l.laborNo;const p=dkey(l.date),n=p+pad(Math.max(0,...used.filter(x=>x.startsWith(p)).map(x=>Number(x.slice(-4))))+1,4);used.push(n);return n})}
+function check(d){
+ const e={};
+ if((d.type==="vendor"||d.type==="labor")&&!d.payee.trim())e.payee=d.type==="vendor"?"請填廠商名稱":"請填姓名";
+ d.lines.forEach((l,i)=>{const s=(k,m)=>e[i+"-"+k]=m;
+  if(!l.title.trim())s("title","請填寫請款項目");
+  if(!l.cat)s("cat","請選擇類別");if(!l.acct)s("acct","請選擇科目");
+  if(!l.date)s("date","請選擇日期");else if(l.date>today()&&d.type!=="labor")s("date","不能晚於今天");
+  if(!l.desc.trim())s("desc",d.type!=="labor"&&l.proof==="none"?"請說明無單據原因":"請填寫說明");
+  if(!/^\d+$/.test(l.amount)||Number(l.amount)<=0)s("amount","請填大於 0 的整數");
+  if(PROJ[l.cat]&&!l.sub)s("sub","請選擇活動");
+  if(!(Number(l.qty)>0))s("qty","須大於 0");
+  if(usesInv(l)){const v=splitInv(l.invText),bad=v.filter(x=>!/^[A-Z]{2}\d{8}$/.test(x));
+   if(!v.length)s("inv","請填發票號碼");else if(bad.length)s("inv",bad.join("、")+" 格式不對，應為 2 個英文字母加 8 個數字");
+   else if(new Set(v).size<v.length)s("inv","同一個號碼填了兩次");
+   else if(dups(d,i).length&&!l.split)s("inv","這張發票已經登打過，不能重複請款")}
+  if(l.share){let j=i-1;while(j>0&&d.lines[j].share)j--;if(!d.lines[j].files.length)s("files",`第 ${j+1} 筆還沒有附件可共用`)}
+  else if(!l.files.length&&(d.type==="labor"||l.proof!=="none"))s("files",d.type==="labor"?"請附上勞報單":"請附上單據")});
+ return e}
+function refresh(){ // 只更新提示，不重畫輸入欄，避免打字中斷
+ const d=draft,amt=l=>/^\d+$/.test(l.amount)?Number(l.amount):0,names=nameFiles(d.lines),nos=d.type==="labor"?laborNos(d):[];
+ $("#s-amt").textContent=money(d.lines.reduce((t,l)=>t+amt(l),0));
+ $("#s-cnt").textContent=`${TYPES[d.type].n}，共 ${d.lines.length} 筆`+(TYPES[d.type].pay?`，匯給 ${d.type==="advance"?d.payee||ME:d.payee.trim()||"（尚未填寫）"}`:"，不需匯款");
+ d.lines.forEach((l,i)=>{const N=[],dp=dups(d,i);
+  if(nos[i])N.push(`<p class="hint">勞報單編號：<span class="num">${nos[i]}</span></p>`);
+  if(d.type==="labor"&&amt(l)>20000)N.push(`<p class="note">勞報單超過 2 萬元，會扣繳 10% 所得稅約 ${money(Math.round(amt(l)*.1))}，並可能有補充保費。實際金額由會計確認。</p>`);
+  if(dp.length)N.push(`<p class="note bad">發票重複：${esc(dp.join("；"))}</p>`);
+  $("#n-"+i).innerHTML=N.join("");if($("#sb-"+i))$("#sb-"+i).hidden=!dp.length;
+  $("#fl-"+i).innerHTML=l.share?"":l.files.map((f,j)=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(names[i][j])}</span><button type="button" class="link" data-rm="${i}-${j}">移除</button></li>`).join("")});
+ const N=[],p=d.payee.trim();
+ if(d.lines.some(l=>l.date&&l.date.slice(0,7)!==d.month))N.push(`<p class="note">有費用的發生日和報帳月份不同月，請確認。</p>`);
+ if((d.type==="vendor"||d.type==="labor")&&p&&!D.payees[p])N.push(`<p class="note">「${esc(p)}」還沒有匯款帳號，會計會收到補資料提醒。</p>`);
+ $("#s-note").innerHTML=N.join('<div style="height:8px"></div>');$("#s-note").hidden=!N.length;
+ if(Object.keys(errs).length)errs=check(d);
+ $$("[data-f]").forEach(x=>{const m=errs[x.dataset.f],p=$(".msg",x),i=$("input:not([type=checkbox]),select,textarea",x);x.classList.toggle("err",!!m);p.hidden=!m;p.textContent=m||"";if(i){i.setAttribute("aria-invalid",!!m);m?i.setAttribute("aria-describedby",p.id):i.removeAttribute("aria-describedby")}})}
+function addLine(){pull();const p=draft.lines.at(-1);draft.lines.push({...newLine(),org:p.org,cat:p.cat,sub:p.sub,date:p.date,proof:p.proof,unit:draft.type==="labor"?p.unit:"式"});errs={};redraw(`#i-${draft.lines.length-1}-title`)}
+function delLine(i){pull();const l=draft.lines[i];
+ if((l.title.trim()||l.amount||l.files.length)&&!confirm(`要刪除第 ${i+1} 筆${l.title.trim()?"「"+l.title.trim()+"」":""}嗎？`))return;
+ const nx=draft.lines[i+1];if(nx&&nx.share&&!l.share){nx.share=false;nx.files=l.files}
+ draft.lines.splice(i,1);errs={};redraw(`#i-${Math.min(i,draft.lines.length-1)}-title`)}
+function redraw(f){const y=scrollY;render();scrollTo(0,y);if(f)$(f)?.focus()}
+function submit(){
+ pull();const d=draft;errs=check(d);refresh();
+ const x=$$("[data-f]").find(x=>errs[x.dataset.f]);
+ if(x){(x.dataset.f.endsWith("-files")?$("[data-pick]:not([hidden]),.chk input",x):$("input,select,textarea",x)).focus();toast("還有 "+Object.keys(errs).length+" 個欄位要修正");return}
+ const payee=TYPES[d.type].pay?(d.type==="advance"?d.payee||ME:d.payee.trim()):"",old=d.id&&D.claims.find(c=>c.id===d.id);
+ const nos=d.type==="labor"?laborNos(d):[],src=d.lines.map(l=>l.share?{...l,files:[]}:l),names=nameFiles(src);
+ const lines=src.map((l,i)=>({org:l.org,cat:l.cat,sub:PROJ[l.cat]?l.sub:"",acct:l.acct,title:l.title.trim(),desc:l.desc.trim(),date:l.date,amount:Number(l.amount),qty:Number(l.qty),unit:l.unit,
+  proof:d.type==="labor"?"labor":l.proof,inv:usesInv(l)?splitInv(l.invText):[],split:l.split&&dups(d,i).length>0,share:l.share,laborNo:nos[i]||"",files:l.files.map((f,j)=>({...f,name:names[i][j]}))}));
+ const c=total({id:d.id||D.next++,by:ME,type:d.type,month:d.month,payee,due:d.due,note:d.note.trim(),status:"review",payDate:"",lines,hist:old?old.hist:[]});
+ log(c,old?"修改後重新送出":"送出申請");
+ if(d.type==="vendor"||d.type==="labor")D.kinds[payee]=d.type;
+ if(old)D.claims[D.claims.indexOf(old)]=c;else D.claims.push(c);
+ save();draft=blank();errs={};go("mine");toast(`已送出 ${lines.length} 筆，等待會計行政審核`)}
+
+/* ---------- 明細 ---------- */
+function detail(id){
+ const c=D.claims.find(x=>x.id===id);if(!c)return;
+ const R=[["申請人",c.by],["類型",TYPES[c.type].n],["收款人",c.payee],["報帳月份",rocM(c.month)],["匯款期限",c.type==="vendor"||c.type==="labor"?c.due:""],["匯款日期",roc(c.payDate)],["備註",c.note]].filter(x=>x[1]);
+ let act="";
+ if(role==="admin"&&c.status==="review")act=`${c.by===ME?`<p class="note">這張是你自己送出的請款，建議請另一位會計行政審核。</p>`:""}<div class="f" id="why" hidden><label for="reason">退件原因</label><textarea id="reason" rows="2" placeholder="例：第 2 筆缺發票照片"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div><div class="row"><button class="btn bad" data-ret="${c.id}">整張退件</button><button class="btn pri" data-ok="${c.id}">審核通過</button></div>`;
+ if(role==="staff"&&c.by===ME&&c.status==="returned")act=`<div class="row"><button class="btn pri" data-edit="${c.id}">修改後重送</button></div>`;
+ if(role==="cash"&&c.status==="paid")act=`<div class="row"><button class="btn bad" data-undo="${c.id}">取消已匯款，退回待匯清單</button></div>`;
+ const item=(l,i)=>`<div class="item"><div class="h"><span>${i+1}. ${esc(l.title)}</span><b class="num">${money(l.amount)}</b></div>
+  <p>${esc(l.desc)}</p><p>${esc([l.org,l.cat,l.sub,l.acct].filter(Boolean).join("／"))}</p><p class="num">${roc(l.date)}　${esc(l.qty+" "+l.unit)}　${l.laborNo?"勞報單 "+l.laborNo:l.inv.length?"發票 "+esc(l.inv.join("、")):PROOF[l.proof]||""}</p>
+  ${l.split?`<p class="note" style="margin-top:6px">申請人註明：同一張發票拆成多筆。</p>`:""}${c.type==="labor"&&l.amount>20000?`<p class="note" style="margin-top:6px">超過 2 萬元，請會計確認扣繳與補充保費。</p>`:""}
+  ${l.share?`<p>附件與上一筆共用</p>`:`<ul class="files">${l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>"}</ul>`}</div>`;
+ $("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>${esc(c.title)}</h3><p class="big num">${money(c.amount)}</p></div><span class="st ${c.status}">${ST[c.status]}</span><button class="btn" data-act="close">關閉</button></div>
+ ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}
+ <dl>${R.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
+ <div><b>請款內容，共 ${c.lines.length} 筆</b><div style="margin-top:8px">${c.lines.map(item).join("")}</div></div>
+ <ul class="hist">${c.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>${act}</div>`;
+ if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0}
+function bank(n){
+ $("#dlg").innerHTML=`<form class="det" id="bform" data-n="${esc(n)}"><h3>補匯款帳號：${esc(n)}</h3><div><label for="bk" class="lab">銀行代碼與帳號</label><input id="bk" placeholder="000-000000000000" autocomplete="off"><p class="hint">這是樣稿，請填假帳號。</p><p class="msg" id="bmsg" hidden>格式為 3 碼銀行代碼、連字號、6 到 16 碼帳號</p></div><div class="row"><button type="button" class="btn" data-act="close">取消</button><button class="btn pri">儲存帳號</button></div></form>`;
+ $("#dlg").showModal();$("#bk").focus()}
+function csv(){
+ const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+ const rows=[["類型","收款人","匯款帳號","請款單數","金額","請款項目"],...groups().map(g=>[TYPES[g.type].n,g.payee,D.payees[g.payee]||"缺帳號",g.items.length,sum(g.items),g.items.flatMap(c=>c.lines.map(l=>l.title)).join("、")])];
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}));a.download="待匯清單_"+roc(today()).replaceAll("/","")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("已下載待匯清單")}
+
+/* ---------- 操作 ---------- */
+let pickAt=0;
+const find=id=>D.claims.find(c=>c.id===Number(id));
+document.addEventListener("click",ev=>{
+ const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-type],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
+ if(x.login)login(x.login);
+ else if(x.person)personForm(Number(x.person));
+ else if(x.onoff)onoff(Number(x.onoff));
+ else if(x.act==="logout")logout();
+ else if(x.role)enter(x.role);
+ else if(x.tab){if(tab==="new")pull();go(x.tab)}
+ else if(x.type){pull();if(draft.type!==x.type){draft.type=x.type;draft.payee="";errs={}}render();$(`[data-type=${x.type}]`).focus({preventScroll:true})}
+ else if(x.open)detail(Number(x.open));
+ else if(x.more){open.has(x.more)?open.delete(x.more):open.add(x.more);keep()}
+ else if(x.bank)bank(x.bank);
+ else if(x.ok){const c=find(x.ok);c.status=TYPES[c.type].pay?"topay":"closed";log(c,"審核通過");save();$("#dlg").close();render();toast(c.status==="topay"?"已通過，進入待匯清單":"已通過並結案")}
+ else if(x.ret){const w=$("#why");if(w.hidden){w.hidden=false;b.textContent="確認退件";$("[data-ok]").hidden=true;$("#reason").focus();return}
+  const r=$("#reason").value.trim();if(!r){$("#rmsg").hidden=false;$("#reason").focus();return}
+  const c=find(x.ret);c.status="returned";c.reason=r;log(c,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
+ else if(x.edit){const c=find(x.edit);draft={id:c.id,reason:c.reason,type:c.type,month:c.month,payee:c.payee,due:c.due,note:c.note,lines:c.lines.map(l=>({...newLine(),...l,amount:String(l.amount),invText:l.inv.join("\n"),proof:l.proof==="labor"?"invoice":l.proof,files:l.files.map(f=>({ext:f.name.split(".").pop(),...f}))}))};errs={};$("#dlg").close();go("new")}
+ else if(x.undo){const c=find(x.undo);c.status="topay";c.payDate="";log(c,"取消已匯款");save();$("#dlg").close();render();toast("已退回待匯清單")}
+ else if(x.rm){pull();const[i,j]=x.rm.split("-").map(Number);draft.lines[i].files.splice(j,1);refresh();$(`[data-pick="${i}"]`).focus()}
+ else if(x.del)delLine(Number(x.del));
+ else if(x.act==="addLine")addLine();
+ else if(x.pick){pickAt=Number(x.pick);$("#i-files").click()}
+ else if(x.act==="close")$("#dlg").close();
+ else if(x.act==="cancelEdit"){draft=blank();errs={};go("mine")}
+ else if(x.act==="acc"){showAcc=!showAcc;keep()}
+ else if(x.act==="csv")csv();
+ else if(x.act==="reset"){if(confirm("要清除你在樣稿裡的操作，回到最初的假資料嗎？")){D=seed();clean();save();recheck();toast("已重設")}}
+ else if(x.act==="paid"){const d=$("#pd").value;if(!d||d>today()){toast("請選擇今天或之前的匯款日期");return}
+  const L=groups().filter(g=>sel.has(g.k)&&D.payees[g.payee]).flatMap(g=>g.items);if(!confirm(`確認已匯出 ${sel.size} 位、共 ${money(sum(L))}？`))return;
+  L.forEach(c=>{c.status="paid";c.payDate=d;log(c,"已匯款，匯款日 "+roc(d))});sel.clear();save();render();toast(`已標記 ${L.length} 張請款單為已匯款`)}
+});
+function keep(){const y=scrollY,d=$("#pd")?.value;render();if(d&&$("#pd"))$("#pd").value=d;scrollTo(0,y)}
+document.addEventListener("input",e=>{
+ if(e.target.id==="q"){flt.q=e.target.value;$("#list").innerHTML=allList();return}
+ if(e.target.closest("#form")&&e.target.type!=="file"){pull();refresh()}});
+document.addEventListener("change",e=>{
+ const t=e.target;
+ if(t.id==="fm"||t.id==="fs"){flt[t.id==="fm"?"m":"s"]=t.value;$("#list").innerHTML=allList()}
+ else if(t.id==="pm"){payM=t.value;keep();$("#pm").focus()}
+ else if(t.dataset.sel!==undefined){const k=t.dataset.sel;t.checked?sel.add(k):sel.delete(k);keep();$$("[data-sel]").find(x=>x.dataset.sel===k).focus({preventScroll:true})}
+ else if(t.dataset.all!==undefined){sel=new Set(t.checked?groups().filter(g=>D.payees[g.payee]).map(g=>g.k):[]);keep()}
+ else if(t.id==="i-files"){pull();for(const f of t.files){const ext=(f.name.split(".").pop()||"").toLowerCase(),img=f.type.startsWith("image/");if(!img&&ext!=="pdf"){toast(f.name+" 不是圖片或 PDF");continue}draft.lines[pickAt].files.push({ext,img,url:URL.createObjectURL(f)})}t.value="";refresh()}
+ else if(t.id==="i-payee"||t.id==="i-month"){pull();refresh()}
+ else{const m=/^i-(\d+)-(cat|org|proof|date|share)$/.exec(t.id);if(!m)return;pull();const i=Number(m[1]),l=draft.lines[i];
+  if(m[2]==="cat"){const[o,c]=t.value.split("|");if(c){l.org=o;l.cat=c}else l.cat="";l.sub=""}
+  if(m[2]==="org"){l.org=t.value;if(!ORG[l.org].includes(l.cat)){l.cat=ORG[l.org].length===1?ORG[l.org][0]:"";l.sub=""}}
+  if(m[2]==="date"&&i===0&&l.date)draft.month=l.date.slice(0,7);
+  const y=scrollY;render();scrollTo(0,y);$("#"+t.id).focus({preventScroll:true})}});
+document.addEventListener("submit",e=>{e.preventDefault();
+ if(e.target.id==="lform")login($("#acc").value);
+ if(e.target.id==="pform")savePerson(Number(e.target.dataset.id));
+ if(e.target.id==="form")submit();
+ if(e.target.id==="bform"){const v=$("#bk").value.trim();if(!/^\d{3}-\d{6,16}$/.test(v)){$("#bmsg").hidden=false;return}D.payees[e.target.dataset.n]=v;save();$("#dlg").close();render();toast("帳號已儲存，出納可以匯款了")}});
+try{const o=JSON.parse(sessionStorage.getItem(SKEY)),p=o&&person(o.me);if(p&&p.on){ME=p.name;role=p.roles.includes(o.role)?o.role:"";tab=role?TABS[role][0][0]:"";draft=blank()}}catch{}
+render();
+</script>
+</body>
+</html>
