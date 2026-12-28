@@ -643,6 +643,13 @@ document.addEventListener("click",ev=>{
   const L=groups().filter(g=>sel.has(g.k)&&D.payees[g.payee]).flatMap(g=>g.items);if(!confirm(`確認已匯出 ${sel.size} 位、共 ${money(sum(L))}？`))return;
   L.forEach(c=>{c.status="paid";c.payDate=d;log(c,"已匯款，匯款日 "+roc(d))});sel.clear();save();render();toast(`已標記 ${L.length} 張請款單為已匯款`)}
 });
+/* 點視窗外的空白處關閉；按下和放開都要在外面，填到一半時先問 */
+let outside=false,dirty=false;
+const isOut=e=>{const r=$("#dlg").getBoundingClientRect();return e.target===$("#dlg")&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+$("#dlg").addEventListener("pointerdown",e=>{outside=isOut(e)});
+$("#dlg").addEventListener("click",e=>{if(outside&&isOut(e)&&(!(dirty||$("#reason")?.value.trim())||confirm("剛才勾選或填寫的內容不會保留，要關閉嗎？")))$("#dlg").close()});
+$("#dlg").addEventListener("input",()=>{dirty=true});
+$("#dlg").addEventListener("close",()=>{dirty=false});
 function keep(){const y=scrollY,d=$("#pd")?.value;render();if(d&&$("#pd"))$("#pd").value=d;scrollTo(0,y)}
 document.addEventListener("input",e=>{
  if(e.target.id==="q"){flt.q=e.target.value;$("#list").innerHTML=allList();return}
