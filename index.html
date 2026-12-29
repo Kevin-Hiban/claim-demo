@@ -118,6 +118,7 @@ dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .barx{display:flex;height:12px;background:var(--gray-l);border-radius:6px;overflow:hidden;margin-top:12px}
 .item{border-top:1px solid var(--line);padding:10px 0}.item .h{display:flex;gap:12px;font-weight:700}.item .h span{margin-right:auto;overflow-wrap:anywhere}
 .item p{font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
+.tag.sp{background:var(--warn-l);color:var(--warn);margin:0}
 .p-leadrev,.p-settling{background:var(--pri-l);color:var(--pri-d)}.p-topay,.p-used,.p-refund{background:var(--warn-l);color:var(--warn)}.p-open,.p-closed{background:var(--ok-l);color:var(--ok)}.p-returned{background:var(--bad-l);color:var(--bad)}
 /* 狀態 */
 .st{display:inline-block;border-radius:5px;padding:1px 9px;font-size:14px;font-weight:700;white-space:nowrap}
@@ -220,10 +221,13 @@ const TYPES={
  advance:{n:"同仁代墊",d:"我先付錢，請公司匯還",pay:1},
  vendor:{n:"廠商匯款",d:"請公司直接匯給廠商",pay:1},
  labor:{n:"講師／工讀費",d:"有勞報單，匯給本人",pay:1},
- petty:{n:"零用金",d:"已用零用金付清",pay:0},
+ petty:{n:"零用金",d:"2,000 元以內，已付清",pay:0},
  record:{n:"只登錄不請款",d:"轉帳代繳、公司已付",pay:0},
- pre:{n:"預支核銷",d:"已用預支款付清",pay:0}};
+ pre:{n:"預支／零用金核銷",d:"已用預支款或零用金付清",pay:0}};
 const ST={amtrev:"待審金額",docrev:"待審書面",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
+/* 預設：2,000 元以內（含）走零用金，超過走預支款。不照預設就是特殊狀況，要主管審核 */
+const LIMIT=2000, KIND={petty:"零用金",pre:"預支款"};
+const special=(k,n)=>k==="petty"?n>LIMIT:n<=LIMIT, needLead=(k,n)=>k==="pre"||special(k,n), slip=p=>p.kind==="petty"?"零用金單":"預支單";
 /* 兩道審核：會計審金額 → 會計行政審書面 */
 const STAGE={
  acct:{st:"amtrev",key:"amt",n:"審核金額",tick:"金額與單據相符",sub:"核對每一筆的金額、數量和單據。通過後交給會計行政審核書面。",why:["金額和單據不符","數量或單價有誤","發票重複請款","勞報單金額需確認"]},
@@ -291,13 +295,14 @@ function seed(){
  const r=claims.find(c=>c.status==="returned");r.reason="缺發票照片，請補上後再送出。";seedOk(r,"amt");r.hist.push({t:r.date,w:"會計行政 林大同",a:"退件："+r.reason});
  const boss="同仁主管 吳美玲",start=P+"-01";
  const projects=[["教育訓練專案",100000],["組織與方案專案",90000],["一般行政",50000],["商案推廣專案",30000]].map(([name,budget],i)=>({id:i+1,name,budget,on:true,hist:[{t:start,w:boss,a:"新增專案，總預算 "+money(budget)}]}));
- const pre=(id,by,project,title,desc,amount,d,status,o={})=>{const date=M+"-"+day(d),p={id,by,project,title,desc,amount,need:date,date,status,payDate:"",used:null,claimId:0,hist:[{t:date,w:by,a:"送出預支申請"}],...o};
-  if(status!=="leadrev"){p.lead={t:date,w:boss};p.hist.push({t:date,w:boss,a:"審核通過"})}
+ const pre=(id,by,project,title,desc,amount,d,status,o={})=>{const date=M+"-"+day(d),p={id,kind:"pre",by,project,title,desc,amount,need:date,date,status,payDate:"",used:null,claimId:0,hist:[{t:date,w:by,a:"送出預支申請"}],...o};
+  if(status!=="leadrev"&&needLead(p.kind,amount)){p.lead={t:date,w:boss};p.hist.push({t:date,w:boss,a:"審核通過"})}
   if(["open","used","refund"].includes(status)){p.payDate=date;p.hist.push({t:date,w:"出納 張小華",a:"已撥款"})}
   if(status==="refund")p.hist.push({t:date,w:by,a:"沒有使用，需全額繳回"});
   if(status==="used")p.hist.push({t:date,w:by,a:"填寫實際使用金額 "+money(p.used)});return p};
  const pres=[pre(1,"陳小美",2,"觀摩活動預備金","活動當天現場支出",10000,9,"leadrev"),pre(2,"林大同",1,"講座場地訂金","場地需先付訂金",5000,8,"topay"),
-  pre(3,"王小明",1,"工作坊材料費","課程材料採買",6000,6,"used",{used:5200}),pre(4,"王小明",2,"交流活動餐費","活動當天付現",8000,7,"open"),pre(5,"林大同",3,"郵資備用金","改用電子公文，沒有用到",1000,5,"refund",{used:0})];
+  pre(3,"王小明",1,"工作坊材料費","課程材料採買",6000,6,"used",{used:5200}),pre(4,"王小明",2,"交流活動餐費","活動當天付現",8000,7,"open"),pre(5,"林大同",3,"郵資備用金","改用電子公文，沒有用到",1000,5,"refund",{used:0,kind:"petty"}),
+  pre(6,"陳小美",3,"活動點心費","當天店家只收現金",3500,10,"leadrev",{kind:"petty",why:"店家只收現金，來不及等匯款"}),pre(7,"林大同",4,"樣品運費","寄送樣品",1200,10,"leadrev",{why:"想用匯款方式先拿到錢"})];
  const people=[["王小明",UNIT[0],["staff","lead","acct","admin","cash"]],["陳小美",UNIT[0],["staff"]],["林大同",UNIT[0],["staff","admin"]],["李小芬",UNIT[0],["acct"]],["張小華",UNIT[1],["staff","cash"]],["吳美玲",UNIT[0],["lead"]]]
   .map(([name,unit,roles],i)=>({id:i+1,name,unit,roles,on:true}));
  return{next:id+1,nextP:people.length+1,nextJ:projects.length+1,nextA:pres.length+1,people,projects,pres,claims,payees:{"王小明":"000-000000000001","陳小美":"000-000000000002","林大同":"000-000000000003","張小華":"000-000000000004","吳美玲":"000-000000000005",
@@ -314,13 +319,14 @@ function nameFiles(lines){const used=new Set();return lines.map(l=>l.files.map(f
 /* ---------- 狀態 ---------- */
 let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!D||!D.claims||!D.pres)D=seed();
+D.pres.forEach(p=>{p.kind??="pre"});
 D.claims.forEach(c=>{if(c.preId)c.lines.forEach(l=>{l.preId=c.preId});delete c.preId});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D,(k,v)=>k==="url"?undefined:v))}catch{}};
-const TABS={staff:[["new","填寫請款"],["mine","我的請款"],["pre","預支申請"]],
- lead:[["proj","專案預算"],["prechk","審核預支"],["new","填寫請款"],["mine","我的請款"],["pre","預支申請"]],acct:[["check","審核金額"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
- admin:[["check","審核書面"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["back","收回預支款"],["paid","已匯紀錄"]]};
+const TABS={staff:[["new","填寫請款"],["mine","我的請款"],["pre","預支／零用金"]],
+ lead:[["proj","專案預算"],["prechk","審核預支／零用金"],["new","填寫請款"],["mine","我的請款"],["pre","預支／零用金"]],acct:[["check","審核金額"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
+ admin:[["check","審核書面"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["back","收回餘款"],["paid","已匯紀錄"]]};
 const RN={staff:"同仁",lead:"同仁主管",acct:"會計",admin:"會計行政",cash:"出納"};
-const RD={staff:"填寫請款、申請預支、查看自己的進度",lead:"管理專案預算、審核預支單，也可以自己請款",acct:"第一關：審核金額，並補匯款帳號",admin:"第二關：審核書面，並管理人員帳號",cash:"匯款並標記、收回沒用完的預支款"};
+const RD={staff:"填寫請款、申請預支款或零用金、查看自己的進度",lead:"管理專案預算、審核預支款和零用金，也可以自己請款",acct:"第一關：審核金額，並補匯款帳號",admin:"第二關：審核書面，並管理人員帳號",cash:"匯款並標記、撥付零用金、收回餘款"};
 let ME="",role="",tab="";
 const person=n=>D.people.find(p=>p.name===n), rolesOf=p=>Object.keys(RN).filter(k=>p.roles.includes(k));
 let draft=blank(),errs={},sel=new Set(),open=new Set(),payM="",flt={q:"",m:"",s:"",p:""},showAcc=false,projId=0,dlg_id=0;
@@ -402,14 +408,14 @@ function stat(id){
  const a=sum(own(run)),b=sum(pre.map(p=>({amount:p.status==="refund"?owe(p):p.amount}))),u=sum(own(done))+sum(C.flatMap(c=>c.lines).filter(l=>l.preId&&settled(l))),budget=proj(id).budget;
  return{run,done,pre,ret:C.filter(c=>c.status==="returned").length+D.pres.filter(p=>p.project===id&&p.status==="returned").length,a,b,u,fly:a+b,left:budget-a-b-u,budget}}
 function budgetBox(p){const s=stat(p.id),w=n=>Math.max(0,Math.min(100,n/s.budget*100));
- return`<div class="bud"><div><span>總預算</span><b class="num">${money(s.budget)}</b></div><div><span><i class="k1"></i>已結案</span><b class="num">${money(s.u)}</b></div><div><span><i class="k2"></i>在途預算</span><b class="num">${money(s.fly)}</b><small class="num">請款 ${money(s.a)}，預支 ${money(s.b)}</small></div><div><span><i></i>剩餘預算</span><b class="num${s.left<0?" neg":""}">${money(s.left)}</b></div></div>
+ return`<div class="bud"><div><span>總預算</span><b class="num">${money(s.budget)}</b></div><div><span><i class="k1"></i>已結案</span><b class="num">${money(s.u)}</b></div><div><span><i class="k2"></i>在途預算</span><b class="num">${money(s.fly)}</b><small class="num">請款 ${money(s.a)}，預支與零用金 ${money(s.b)}</small></div><div><span><i></i>剩餘預算</span><b class="num${s.left<0?" neg":""}">${money(s.left)}</b></div></div>
  <div class="barx" role="img" aria-label="已結案 ${Math.round(w(s.u))}%，在途 ${Math.round(w(s.fly))}%"><i class="k1" style="width:${w(s.u)}%"></i><i class="k2" style="width:${Math.min(w(s.fly),100-w(s.u))}%"></i></div>`}
 function vProj(){
  const p=projId&&proj(projId);
  if(p){const s=stat(p.id);
   return`<button class="link" data-pj="0">← 回專案列表</button><div class="head"><div><h2>${esc(p.name)}${p.on?"":"（已結束）"}</h2></div><button class="btn" data-pjedit="${p.id}">編輯專案</button></div><div class="card">${budgetBox(p)}</div>
   <h3 class="kind">申請中的請款單（${s.run.length}）</h3>${table(s.run.sort(byDate),{by:1,empty:"沒有申請中的請款單。"})}
-  <h3 class="kind">未結案的預支單（${s.pre.length}）</h3>${preTable(s.pre,"沒有未結案的預支單。")}
+  <h3 class="kind">未結案的預支與零用金單（${s.pre.length}）</h3>${preTable(s.pre,"沒有未結案的單子。")}
   <h3 class="kind">已結案的請款單（${s.done.length}）</h3>${table(s.done.sort(byDate),{by:1,empty:"還沒有已結案的請款單。"})}
   ${s.ret?`<p class="hint" style="margin-top:12px">另有 ${s.ret} 張退件中的單子，重新送出前不佔預算。</p>`:""}
   <h3 class="kind">預算異動</h3><ul class="hist card">${p.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>`}
@@ -436,52 +442,57 @@ const projOpts=cur=>D.projects.filter(p=>p.on||p.id===Number(cur)).map(p=>[Strin
 
 /* ---------- 預支單 ---------- */
 const PST={leadrev:"待主管審核",returned:"已退件",topay:"待撥款",open:"已撥款",used:"待請款核銷",settling:"核銷中",refund:"待繳回餘款",closed:"已結案"};
-const preTable=(L,empty)=>L.length?`<div class="tw stack"><table><thead><tr><th>申請日</th><th>預支項目</th><th>申請人</th><th>專案</th><th class="r">預支金額</th><th class="r">實際使用</th><th>狀態</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-popen="${p.id}"><td class="nw num x">${roc(p.date)}</td><td class="main"><button class="link" style="text-align:left;padding:0" data-popen="${p.id}">${esc(p.title)}</button></td><td class="nw x">${esc(p.by)}</td><td class="x">${esc(proj(p.project).name)}</td><td class="r num amtc">${money(p.amount)}</td><td class="r num x">${p.used===null?"—":money(p.used)}</td><td class="stc"><span class="st p-${p.status}">${PST[p.status]}</span></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
+const preTable=(L,empty)=>L.length?`<div class="tw stack"><table><thead><tr><th>申請日</th><th>項目</th><th>類別</th><th>申請人</th><th>專案</th><th class="r">申請金額</th><th class="r">實際使用</th><th>狀態</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-popen="${p.id}"><td class="nw num x">${roc(p.date)}</td><td class="main"><button class="link" style="text-align:left;padding:0" data-popen="${p.id}">${esc(p.title)}</button></td><td class="nw x">${KIND[p.kind]}${p.special||p.status==="leadrev"&&special(p.kind,p.amount)?` <span class="tag sp">特殊</span>`:""}</td><td class="nw x">${esc(p.by)}</td><td class="x">${esc(proj(p.project).name)}</td><td class="r num amtc">${money(p.amount)}</td><td class="r num x">${p.used===null?"—":money(p.used)}</td><td class="stc"><span class="st p-${p.status}">${PST[p.status]}</span></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
 function vPre(){const L=D.pres.filter(p=>p.by===ME).sort(byDate),o=L.filter(p=>p.status==="open").length,u=L.filter(p=>p.status==="used").length,B=L.filter(p=>p.status==="refund");
- return`<div class="head"><div><h2>預支申請</h2><p class="sub">主管審核 → 出納撥款 → 填實際使用金額 → 填請款單核銷 → 沒用完的繳回出納。</p></div><button class="btn pri" data-pedit="0">申請預支</button></div>
- ${o?`<p class="note" style="margin-bottom:12px">有 ${o} 筆已撥款，用完後請點開填寫實際使用金額。</p>`:""}${u?`<p class="note" style="margin-bottom:12px">有 ${u} 筆等你填請款單核銷。</p>`:""}${B.length?`<p class="note" style="margin-bottom:12px">有 ${B.length} 筆餘款要繳回給出納，共 ${money(sum(B.map(p=>({amount:owe(p)}))))}。</p>`:""}${preTable(L,"還沒有預支申請。")}`}
+ return`<div class="head"><div><h2>預支／零用金申請</h2><p class="sub">2,000 元以內走零用金，直接由出納撥付；超過 2,000 元走預支款，先經主管審核。用完後填實際金額、填請款單核銷，餘款繳回出納。</p></div><button class="btn pri" data-pedit="0">新增申請</button></div>
+ ${o?`<p class="note" style="margin-bottom:12px">有 ${o} 筆已撥款，用完後請點開填寫實際使用金額。</p>`:""}${u?`<p class="note" style="margin-bottom:12px">有 ${u} 筆等你填請款單核銷。</p>`:""}${B.length?`<p class="note" style="margin-bottom:12px">有 ${B.length} 筆餘款要繳回給出納，共 ${money(sum(B.map(p=>({amount:owe(p)}))))}。</p>`:""}${preTable(L,"還沒有申請。")}`}
 /* 出納：收回沒用完的預支款 */
-const backTable=(L,empty,done)=>L.length?`<div class="tw stack"><table><thead><tr><th>${done?"收回日期":"撥款日期"}</th><th>預支項目</th><th>申請人</th><th class="r">預支金額</th><th class="r">實際使用</th><th class="r">${done?"已收回":"應繳回"}</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-popen="${p.id}"><td class="nw num x">${roc(done?p.backDate:p.payDate)}</td><td class="main"><button class="link" style="text-align:left;padding:0" data-popen="${p.id}">${esc(p.title)}</button></td><td class="nw x">${esc(p.by)}</td><td class="r num x">${money(p.amount)}</td><td class="r num x">${money(p.used)}</td><td class="r num amtc"><b>${money(owe(p))}</b></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
+const backTable=(L,empty,done)=>L.length?`<div class="tw stack"><table><thead><tr><th>${done?"收回日期":"撥款日期"}</th><th>項目</th><th>類別</th><th>申請人</th><th class="r">撥款金額</th><th class="r">實際使用</th><th class="r">${done?"已收回":"應繳回"}</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-popen="${p.id}"><td class="nw num x">${roc(done?p.backDate:p.payDate)}</td><td class="main"><button class="link" style="text-align:left;padding:0" data-popen="${p.id}">${esc(p.title)}</button></td><td class="nw x">${KIND[p.kind]}</td><td class="nw x">${esc(p.by)}</td><td class="r num x">${money(p.amount)}</td><td class="r num x">${money(p.used)}</td><td class="r num amtc"><b>${money(owe(p))}</b></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
 function vBack(){const L=D.pres.filter(p=>p.status==="refund").sort((a,b)=>-byDate(a,b)),K=D.pres.filter(p=>p.backDate).sort((a,b)=>b.backDate.localeCompare(a.backDate));
- return`<div class="head"><div><h2>收回預支款</h2><p class="sub">預支核銷後沒用完的錢。確實收到後，點開確認，預支單才會結案。</p></div><p class="sub">待收回 ${L.length} 筆，共 <b class="num">${money(sum(L.map(p=>({amount:owe(p)}))))}</b></p></div>${backTable(L,"目前沒有要收回的預支款。")}
+ return`<div class="head"><div><h2>收回餘款</h2><p class="sub">預支款和零用金核銷後沒用完的錢。確實收到後，點開確認才會結案。</p></div><p class="sub">待收回 ${L.length} 筆，共 <b class="num">${money(sum(L.map(p=>({amount:owe(p)}))))}</b></p></div>${backTable(L,"目前沒有要收回的餘款。")}
  <h3 class="kind">已收回</h3>${backTable(K,"還沒有收回紀錄。",1)}`}
 function vPreChk(){const L=D.pres.filter(p=>p.status==="leadrev").sort((a,b)=>-byDate(a,b));
- return`<div class="head"><div><h2>審核預支</h2><p class="sub">通過後交給出納撥款，款項會先算進專案的在途預算。</p></div></div>${preTable(L,"目前沒有要審核的預支單。")}`}
+ return`<div class="head"><div><h2>審核預支／零用金</h2><p class="sub">預支款，以及標示「特殊」的申請：零用金超過 2,000 元，或預支款在 2,000 元以內。</p></div></div>${preTable(L,"目前沒有要審核的申請。")}`}
 function preForm(id){const p=preOf(id);dlg_id=id;
- dlgForm("aform",p?"修改預支申請":"申請預支",(p?.reason?`<p class="note bad">退件原因：${esc(p.reason)}</p>`:"")+fld("a-project","專案",`<select id="a-project">${opt(projOpts(p?.project),String(p?.project||""),"請選擇")}</select><p class="hint num" id="a-left"></p>`)+fld("a-title","預支項目",`<input id="a-title" maxlength="40" value="${esc(p?.title)}">`)
-  +fld("a-desc","用途說明",`<textarea id="a-desc" rows="2" maxlength="120">${esc(p?.desc)}</textarea>`)+fld("a-amount","預支金額",`<input id="a-amount" inputmode="numeric" placeholder="0" value="${p?p.amount:""}">`)+fld("a-need","需要日期",`<input type="date" id="a-need" value="${p?p.need:today()}">`),p?"重新送出":"送出申請");preLeft()}
-function preLeft(){const id=Number($("#a-project").value),v=half($("#a-amount").value);if(!id){$("#a-left").textContent="";return}const l=stat(id).left,n=posInt(v)?Number(v):0;$("#a-left").textContent=`專案剩餘 ${money(l)}`+(n?`，預支後剩 ${money(l-n)}`:"")+(l-n<0?"，已超出預算":"")}
+ dlgForm("aform",p?"修改申請":"新增申請",(p?.reason?`<p class="note bad">退件原因：${esc(p.reason)}</p>`:"")+fld("a-project","專案",`<select id="a-project">${opt(projOpts(p?.project),String(p?.project||""),"請選擇")}</select><p class="hint num" id="a-left"></p>`)+fld("a-title","項目",`<input id="a-title" maxlength="40" value="${esc(p?.title)}">`)
+  +fld("a-desc","用途說明",`<textarea id="a-desc" rows="2" maxlength="120">${esc(p?.desc)}</textarea>`)+fld("a-amount","申請金額",`<input id="a-amount" inputmode="numeric" placeholder="0" value="${p?p.amount:""}">`)
+  +fld("a-kind","申請類別",`<select id="a-kind">${opt(Object.entries(KIND),p?.kind||"petty")}</select><p class="hint" id="a-flow"></p>`)+`<div id="a-sp" hidden>${fld("a-why","特殊原因",`<textarea id="a-why" rows="2" maxlength="120" placeholder="說明為什麼不照預設方式">${esc(p?.why)}</textarea>`)}</div>`+fld("a-need","需要日期",`<input type="date" id="a-need" value="${p?p.need:today()}">`),p?"重新送出":"送出申請");kindBy=!!p;preLeft()}
+/* 類別先跟著金額走；同仁自己改過後，就照他選的 */
+let kindBy=false;
+function preKind(){const v=half($("#a-amount").value),n=posInt(v)?Number(v):0,k=$("#a-kind");if(!kindBy&&n)k.value=n<=LIMIT?"petty":"pre";const sp=n>0&&special(k.value,n);$("#a-sp").hidden=!sp;
+ $("#a-flow").textContent=!n?"2,000 元以內走零用金，超過走預支款，會依金額自動選。":sp?(k.value==="petty"?"零用金超過 2,000 元，要送主管審核，通過後由出納撥付零用金。":"預支款在 2,000 元以內，要送主管審核，同意後會轉成零用金撥付。"):k.value==="petty"?"送出後直接由出納撥付零用金。":"送主管審核，通過後由出納匯款。"}
+function preLeft(){preKind();const id=Number($("#a-project").value),v=half($("#a-amount").value);if(!id){$("#a-left").textContent="";return}const l=stat(id).left,n=posInt(v)?Number(v):0;$("#a-left").textContent=`專案剩餘 ${money(l)}`+(n?`，申請後剩 ${money(l-n)}`:"")+(l-n<0?"，已超出預算":"")}
 function savePre(){
  const p=preOf(dlg_id),g=k=>$("#a-"+k).value.trim(),v=half(g("amount")),e={};
- if(!g("project"))e["a-project"]="請選擇專案";if(!g("title"))e["a-title"]="請填寫預支項目";if(!g("desc"))e["a-desc"]="請填寫用途說明";if(!posInt(v))e["a-amount"]="請填大於 0 的整數";if(!g("need"))e["a-need"]="請選擇日期";
- if(!valid(e))return;const o={project:Number(g("project")),title:g("title"),desc:g("desc"),amount:Number(v),need:g("need"),date:today(),status:"leadrev",reason:""},q=p||{id:D.nextA++,by:ME,payDate:"",used:null,claimId:0,hist:[]};
- Object.assign(q,o);if(!p)D.pres.push(q);log(q,p?"修改後重新送出":"送出預支申請");save();$("#dlg").close();go("pre");toast("已送出，等待主管審核")}
+ if(!g("project"))e["a-project"]="請選擇專案";if(!g("title"))e["a-title"]="請填寫項目";if(!g("desc"))e["a-desc"]="請填寫用途說明";if(!posInt(v))e["a-amount"]="請填大於 0 的整數";const k=g("kind"),sp=posInt(v)&&special(k,Number(v));if(sp&&!g("why"))e["a-why"]="請填寫特殊原因，主管審核時會看到";if(!g("need"))e["a-need"]="請選擇日期";
+ if(!valid(e))return;const o={project:Number(g("project")),title:g("title"),desc:g("desc"),amount:Number(v),need:g("need"),date:today(),kind:k,special:sp,why:sp?g("why"):"",lead:null,status:needLead(k,Number(v))?"leadrev":"topay",reason:""},q=p||{id:D.nextA++,by:ME,payDate:"",used:null,claimId:0,hist:[]};
+ Object.assign(q,o);if(!p)D.pres.push(q);log(q,p?"修改後重新送出":`送出${KIND[k]}申請`+(sp?"（特殊狀況）":""));save();$("#dlg").close();go("pre");toast(q.status==="topay"?"已送出，等待出納撥付零用金":"已送出，等待主管審核")}
 function preDetail(id){
- const p=preOf(id),mine=isStaff()&&p.by===ME,left=stat(p.project).left,at={leadrev:1,topay:2,open:3,used:4,settling:4,refund:5,closed:6}[p.status]??0;let act="";
- if(role==="lead"&&p.status==="leadrev"&&tab!=="pre")act=`${mine?`<p class="note">這張是你自己的申請，建議請另一位主管審核。</p>`:""}${left<0?`<p class="note bad">這個專案的預算已超出 ${money(-left)}。</p>`:""}<div class="f" id="why" hidden><label for="reason">退件原因</label><textarea id="reason" rows="2"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div><div class="row"><button class="btn bad" data-pret="${p.id}">退件</button><button class="btn pri" data-pok="${p.id}">審核通過</button></div>`;
+ const p=preOf(id),sp=p.status==="leadrev"&&special(p.kind,p.amount),mine=isStaff()&&p.by===ME,left=stat(p.project).left,at={leadrev:1,topay:2,open:3,used:4,settling:4,refund:5,closed:6}[p.status]??0;let act="";
+ if(role==="lead"&&p.status==="leadrev"&&tab!=="pre")act=`${mine?`<p class="note">這張是你自己的申請，建議請另一位主管審核。</p>`:""}${sp?`<p class="note">特殊狀況：${p.kind==="petty"?`零用金超過 ${money(LIMIT)}。通過後由出納撥付零用金。`:`預支款在 ${money(LIMIT)} 以內。同意後會轉成零用金，由出納撥付。`}</p>`:""}${left<0?`<p class="note bad">這個專案的預算已超出 ${money(-left)}。</p>`:""}<div class="f" id="why" hidden><label for="reason">退件原因</label><textarea id="reason" rows="2"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div><div class="row"><button class="btn bad" data-pret="${p.id}">退件</button><button class="btn pri" data-pok="${p.id}">${!sp?"審核通過":p.kind==="petty"?"通過，撥付零用金":"同意，轉成零用金"}</button></div>`;
  if(mine&&p.status==="returned")act=`<div class="row"><button class="btn pri" data-pedit="${p.id}">修改後重送</button></div>`;
  const back=p.status==="settling"&&D.claims.find(c=>c.id===p.claimId)?.status==="returned";
  if(mine&&(["open","used"].includes(p.status)||back))act=`<form id="uform" data-id="${p.id}" class="card" novalidate>${fld("u-used","實際使用金額",`<input id="u-used" inputmode="numeric" placeholder="0" value="${p.used??""}"><p class="hint">照單據加總填寫。完全沒用到請填 0。</p>`)}<div class="row" style="margin-top:12px"><button class="btn${p.status==="open"?" pri":""}">${p.status==="open"?"儲存，準備核銷":"更新金額"}</button>${p.status==="used"?`<button type="button" class="btn pri" data-psettle="${p.id}">填請款單核銷</button>`:""}</div></form>`;
  if(role==="cash"&&p.status==="open")act=`<div class="row"><button class="btn bad" data-pundo="${p.id}">取消撥款，退回待匯清單</button></div>`;
  if(role==="cash"&&p.status==="refund")act=`<form id="kform" data-id="${p.id}" class="card" novalidate>${fld("k-date","收到日期",`<input type="date" id="k-date" value="${today()}" min="${p.payDate}" max="${today()}">`)}<div class="row" style="margin-top:12px"><button class="btn pri">確認已收到 ${money(owe(p))}</button></div></form>`;
  if(role==="cash"&&p.status==="closed"&&p.backDate)act=`<div class="row"><button class="btn bad" data-kundo="${p.id}">取消收回，改回待繳回</button></div>`;
- const S=[["同仁申請",p.by],["主管審核",p.lead?.w.split(" ")[1]],["出納撥款",roc(p.payDate)],["實際使用",p.used===null?"":money(p.used)],["請款核銷",p.used===0?"沒有使用":""],...(owe(p)?[["繳回餘款",roc(p.backDate)]]:[])];
- $("#dlg").className="";$("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>預支：${esc(p.title)}</h3><p class="big num">${money(p.amount)}</p></div><span class="st p-${p.status}">${PST[p.status]}</span><button class="btn" data-act="close">關閉</button></div>
- ${p.status==="returned"?`<p class="note bad">退件原因：${esc(p.reason)}</p>`:""}${stepBar(S,at,p.status==="returned")}
- <dl>${[["申請人",p.by],["專案",proj(p.project).name],["用途",p.desc],["需要日期",roc(p.need)],["撥款日期",roc(p.payDate)],["實際使用",p.used===null?"":money(p.used)],[p.backDate?"已繳回":"應繳回",owe(p)?money(owe(p)):""],["收回日期",roc(p.backDate)]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd class="num">${esc(b)}</dd>`).join("")}${role==="lead"&&p.status==="leadrev"?`<dt>專案剩餘</dt><dd class="num">${money(left)}（已扣除這筆預支）</dd>`:""}</dl>
+ const skip=!p.lead&&!needLead(p.kind,p.amount);const S=[["同仁申請",p.by],...(skip?[]:[["主管審核",p.lead?.w.split(" ")[1]]]),[p.kind==="petty"?"出納撥付":"出納撥款",roc(p.payDate)],["實際使用",p.used===null?"":money(p.used)],["請款核銷",p.used===0?"沒有使用":""],...(owe(p)?[["繳回餘款",roc(p.backDate)]]:[])];
+ $("#dlg").className="";$("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>${KIND[p.kind]}：${esc(p.title)}</h3><p class="big num">${money(p.amount)}</p></div><span class="st p-${p.status}">${PST[p.status]}</span><button class="btn" data-act="close">關閉</button></div>
+ ${p.status==="returned"?`<p class="note bad">退件原因：${esc(p.reason)}</p>`:""}${stepBar(S,skip&&at?at-1:at,p.status==="returned")}
+ <dl>${[["申請人",p.by],["專案",proj(p.project).name],["用途",p.desc],["特殊原因",p.why],["轉單",p.from?"原為預支款，主管同意後轉成零用金":""],["需要日期",roc(p.need)],["撥款日期",roc(p.payDate)],["實際使用",p.used===null?"":money(p.used)],[p.backDate?"已繳回":"應繳回",owe(p)?money(owe(p)):""],["收回日期",roc(p.backDate)]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd class="num">${esc(b)}</dd>`).join("")}${role==="lead"&&p.status==="leadrev"?`<dt>專案剩餘</dt><dd class="num">${money(left)}（已扣除這筆）</dd>`:""}</dl>
  ${p.claimId&&D.claims.some(c=>c.id===p.claimId)?`<button class="link" data-open="${p.claimId}">查看核銷的請款單</button>`:""}
  <ul class="hist">${p.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>${act}</div>`;
  if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0}
 function saveUsed(id){
  const p=preOf(id),v=half($("#u-used").value),e={};
- if(!/^\d+$/.test(v))e["u-used"]="請填 0 以上的整數";else if(Number(v)>p.amount)e["u-used"]=`不能超過預支的 ${money(p.amount)}。超出的部分請另外用「同仁代墊」請款。`;
+ if(!/^\d+$/.test(v))e["u-used"]="請填 0 以上的整數";else if(Number(v)>p.amount)e["u-used"]=`不能超過撥款的 ${money(p.amount)}。超出的部分請另外用「同仁代墊」請款。`;
  const fix=p.status==="settling";if(fix&&!Number(v))e["u-used"]="已有核銷的請款單，請填大於 0 的整數";
  if(!valid(e))return;p.used=Number(v);p.status=fix?"settling":p.used?"used":"refund";log(p,p.used?"填寫實際使用金額 "+money(p.used):"沒有使用，需全額繳回");save();dirty=false;render();
  if(p.used){preDetail(id);toast(fix?"已更新，請到「我的請款」修改後重送":"已儲存，接著填請款單核銷")}else{$("#dlg").close();toast("已儲存，請把預支款全額繳回給出納")}}
 /* 從預支單開一張核銷用的請款單 */
 function saveBack(id){const p=preOf(id),d=$("#k-date").value;if(role!=="cash"||p.status!=="refund")return;
  if(!valid(!d||d>today()?{"k-date":"請選擇今天或之前的日期"}:d<p.payDate?{"k-date":"不能早於撥款日期 "+roc(p.payDate)}:{}))return;
- p.status="closed";p.backDate=d;log(p,`已收到繳回款 ${money(owe(p))}，收到日 ${roc(d)}`);save();$("#dlg").close();render();toast("已收回，預支單結案")}
+ p.status="closed";p.backDate=d;log(p,`已收到繳回款 ${money(owe(p))}，收到日 ${roc(d)}`);save();$("#dlg").close();render();toast("已收回，這張單結案")}
 function settle(id){const n=draft.lines.some(l=>l.title.trim()||l.amount||l.files.length);if(n&&!confirm("還有一張沒送出的請款內容，會被取代。要繼續嗎？"))return;
  draft=blank();errs={};usePre(0,id);$("#dlg").close();go("new")}
 /* 這一筆用預支款付：帶入專案，金額帶入還沒填到的部分 */
@@ -527,35 +538,37 @@ function allList(){
  return`<p class="sub" style="margin-bottom:8px">${L.length} 張請款單，共 ${money(sum(L))}</p>`+table(L,{by:1,empty:"沒有符合的紀錄，請換個條件。"})}
 
 /* 待匯：直接由請款明細和預支單彙整，不靠人工名單。每一筆請款各自有收款人 */
-function payItems(){return[...D.pres.filter(p=>p.status==="topay").map(p=>({type:"pre",payee:p.by,amount:p.amount,date:p.date,month:p.date.slice(0,7),due:DUE[0],title:p.title,at:`data-popen="${p.id}"`,p})),
+function payItems(){return[...D.pres.filter(p=>p.status==="topay").map(p=>({type:p.kind,payee:p.by,amount:p.amount,date:p.date,month:p.date.slice(0,7),due:DUE[0],title:p.title,at:`data-popen="${p.id}"`,p})),
  ...D.claims.filter(c=>c.status==="topay").flatMap(c=>c.lines.filter(l=>TYPES[l.type].pay&&!l.payDate).map(l=>({type:l.type,payee:l.payee,amount:l.amount,date:l.date,month:c.month,due:l.due,title:l.title,at:`data-open="${c.id}"`,c,l})))]}
 function groups(){
  const g=new Map();
  payItems().filter(x=>!payM||x.month===payM).forEach(x=>{const k=x.type+"|"+x.payee;if(!g.has(k))g.set(k,{k,type:x.type,payee:x.payee,items:[]});g.get(k).items.push(x)});
  return[...g.values()]}
+/* 零用金由出納付現，不需要匯款帳號 */
+const canPay=g=>g.type==="petty"||!!D.payees[g.payee], payName=t=>t==="pre"?"預支撥款":t==="petty"?"零用金撥付":TYPES[t].n;
 function vPay(){
- const cash=role==="cash",G=groups(),all=G.flatMap(g=>g.items),miss=G.filter(g=>!D.payees[g.payee]),okG=G.filter(g=>D.payees[g.payee]);
+ const cash=role==="cash",G=groups(),all=G.flatMap(g=>g.items),miss=G.filter(g=>!canPay(g)),okG=G.filter(canPay);
  sel=new Set([...sel].filter(k=>okG.some(g=>g.k===k)));
  const S=G.filter(g=>sel.has(g.k)),ms=[...new Set(payItems().map(x=>x.month))].sort();
  return`<div class="head"><div><h2>待匯清單</h2><p class="sub">${new Set(G.map(g=>g.payee)).size} 位收款人，${all.length} 筆，共 <b class="num">${money(sum(all))}</b></p></div>
   <label class="sub">報帳月份<select id="pm">${opt(ms.map(m=>[m,rocM(m)]),payM,"全部未匯（含前月）")}</select></label>
   <button class="btn" data-act="acc" aria-pressed="${showAcc}">${showAcc?"隱藏帳號":"顯示帳號"}</button><button class="btn" data-act="csv"${G.length?"":" disabled"}>下載清單</button></div>
  ${miss.length?`<p class="note">${[...new Set(miss.map(g=>esc(g.payee)))].join("、")} 沒有匯款帳號，${cash?"請會計補上後才能勾選":"請補上，出納才能匯款"}。</p>`:""}
- ${!G.length?`<div class="card empty">目前沒有待匯款項。</div>`:cash?`<label class="chk" style="margin:14px 0 0 17px"><input type="checkbox" data-all${okG.length&&S.length===okG.length?" checked":""}>全選可匯款的收款人</label>`:""}
- ${["pre","advance","vendor","labor"].map(t=>{const L=G.filter(g=>g.type===t);return L.length?`<h3 class="kind">${t==="pre"?"預支撥款":TYPES[t].n}</h3>`+L.map(payRow).join(""):""}).join("")}
+ ${!G.length?`<div class="card empty">目前沒有待匯款項。</div>`:cash?`<label class="chk" style="margin:14px 0 0 17px"><input type="checkbox" data-all${okG.length&&S.length===okG.length?" checked":""}>全選可付款的收款人</label>`:""}
+ ${["petty","pre","advance","vendor","labor"].map(t=>{const L=G.filter(g=>g.type===t);return L.length?`<h3 class="kind">${payName(t)}</h3>`+L.map(payRow).join(""):""}).join("")}
  ${cash&&G.length?`<div class="foot"><div><div class="t">已選 ${sum(S.map(g=>({amount:g.items.length})))} 筆 <b class="big num" style="font-size:22px;margin-left:8px">${money(sum(S.flatMap(g=>g.items)))}</b></div>
- <label>匯款日期<input type="date" id="pd" value="${today()}" max="${today()}"></label><button class="btn pri" data-act="paid"${S.length?"":" disabled"}>標記為已匯款</button></div></div>`:""}`}
+ <label>付款日期<input type="date" id="pd" value="${today()}" max="${today()}"></label><button class="btn pri" data-act="paid"${S.length?"":" disabled"}>標記為已付款</button></div></div>`:""}`}
 function payRow(g){
- const a=D.payees[g.payee],o=open.has(g.k),urg=[...new Set(g.items.map(c=>c.due).filter(d=>d!==DUE[0]))],cur=today().slice(0,7),old=g.items.filter(c=>c.month<cur).length;
+ const cashy=g.type==="petty",a=canPay(g),o=open.has(g.k),urg=[...new Set(g.items.map(c=>c.due).filter(d=>d!==DUE[0]))],cur=today().slice(0,7),old=g.items.filter(c=>c.month<cur).length;
  return`<div class="pay${sel.has(g.k)?" sel":""}"><div class="ph">${role==="cash"?`<input type="checkbox" data-sel="${esc(g.k)}" aria-label="選取 ${esc(g.payee)}"${sel.has(g.k)?" checked":""}${a?"":" disabled"}>`:"<span></span>"}
  <div><b>${esc(g.payee)}</b>${old?`<small style="color:var(--bad)">含 ${old} 筆前月未匯</small>`:""}${urg.length?`<small style="color:var(--warn)">期限：${esc(urg.join("、"))}</small>`:""}</div>
- <div class="bank num">${a?(showAcc?esc(a):"帳號末四碼 "+esc(a.slice(-4))):role==="acct"?`<button class="btn" data-bank="${esc(g.payee)}">補匯款帳號</button>`:"缺帳號，待會計補上"}</div>
+ <div class="bank num">${cashy?"付現金，不用匯款":a?(showAcc?esc(D.payees[g.payee]):"帳號末四碼 "+esc(D.payees[g.payee].slice(-4))):role==="acct"?`<button class="btn" data-bank="${esc(g.payee)}">補匯款帳號</button>`:"缺帳號，待會計補上"}</div>
  <button class="link more" data-more="${esc(g.k)}" aria-expanded="${o}">${o?"收合":"明細"} ${g.items.length} 筆</button><div class="amt num">${money(sum(g.items))}</div></div>
  ${o?`<div class="pd"><table><tbody>${g.items.map(x=>`<tr><td class="nw num">${roc(x.date)}</td><td><button class="link" style="padding:0;text-align:left" ${x.at}>${esc(x.title)}</button></td><td class="r num">${money(x.amount)}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`}
 /* 整張單需要匯款的都匯完，才算已匯款 */
-function payOut(L,d){L.forEach(x=>{if(x.p){x.p.status="open";x.p.payDate=d;log(x.p,"已撥款，匯款日 "+roc(d))}else x.l.payDate=d});
+function payOut(L,d){L.forEach(x=>{if(x.p){x.p.status="open";x.p.payDate=d;log(x.p,(x.p.kind==="petty"?"已撥付零用金，日期 ":"已撥款，匯款日 ")+roc(d))}else x.l.payDate=d});
  new Set(L.filter(x=>x.c).map(x=>x.c)).forEach(c=>{const n=L.filter(x=>x.c===c).length,left=c.lines.filter(l=>TYPES[l.type].pay&&!l.payDate).length;if(!left)c.status="paid";log(c,`已匯款 ${n} 筆，匯款日 ${roc(d)}`+(left?`，還有 ${left} 筆未匯`:""))})}
-function vPaid(){const L=[...D.pres.filter(p=>p.payDate).map(p=>({d:p.payDate,t:p.title,y:"預支撥款",w:p.by,amount:p.amount,at:`data-popen="${p.id}"`})),
+function vPaid(){const L=[...D.pres.filter(p=>p.payDate).map(p=>({d:p.payDate,t:p.title,y:payName(p.kind),w:p.by,amount:p.amount,at:`data-popen="${p.id}"`})),
   ...D.claims.flatMap(c=>c.lines.filter(l=>l.payDate).map(l=>({d:l.payDate,t:l.title,y:TYPES[l.type].n,w:l.payee,amount:l.amount,at:`data-open="${c.id}"`})))].sort((a,b)=>b.d.localeCompare(a.d));
  return`<div class="head"><div><h2>已匯紀錄</h2><p class="sub">${L.length} 筆，共 ${money(sum(L))}。${role==="cash"?"匯錯或標錯時，點開可取消。":""}</p></div></div>${L.length?`<div class="tw stack"><table><thead><tr><th>匯款日期</th><th>項目</th><th>類型</th><th>收款人</th><th class="r">金額</th></tr></thead><tbody>${L.map(x=>`<tr class="click" ${x.at}><td class="nw num x">${roc(x.d)}</td><td class="main"><button class="link" style="text-align:left;padding:0" ${x.at}>${esc(x.t)}</button></td><td class="nw x">${x.y}</td><td class="x">${esc(x.w)}</td><td class="r num amtc">${money(x.amount)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">還沒有已匯款的紀錄。</div>`}`}
 
@@ -580,15 +593,15 @@ function vNew(){
 /* 收起來的一筆：只顯示重點 */
 function lineDone(l,i){
  const t=T(l),pf=t==="labor"?"勞報單":l.proof==="invoice"?"發票 "+splitInv(l.invText).join("、"):PROOF[l.proof];
- return`<div class="ln done" role="group" aria-label="第 ${i+1} 筆"><span class="no num">${i+1}</span><div class="m"><b>${esc(l.title.trim()||"未填項目")}</b><small>${esc([TYPES[t].n,t==="pre"?"不需匯款，預支單「"+(preOf(l.preId)?.title||"未選")+"」":TYPES[t].pay?(t==="advance"?l.payee||ME:l.payee):"",l.cat,l.acct].filter(Boolean).join("／"))}</small><small class="num">${roc(l.date)}　${esc(pf)}　${l.share?"與上一筆共用附件":"附件 "+l.files.length+" 個"}</small></div>
+ return`<div class="ln done" role="group" aria-label="第 ${i+1} 筆"><span class="no num">${i+1}</span><div class="m"><b>${esc(l.title.trim()||"未填項目")}</b><small>${esc([TYPES[t].n,t==="pre"?"不需匯款，"+(preOf(l.preId)?slip(preOf(l.preId))+"「"+preOf(l.preId).title+"」":"未選單子"):TYPES[t].pay?(t==="advance"?l.payee||ME:l.payee):"",l.cat,l.acct].filter(Boolean).join("／"))}</small><small class="num">${roc(l.date)}　${esc(pf)}　${l.share?"與上一筆共用附件":"附件 "+l.files.length+" 個"}</small></div>
  <b class="num a">${money(amtOf(l))}</b><div class="bt"><button type="button" class="btn" data-ed="${i}" aria-label="編輯第 ${i+1} 筆">編輯</button><button type="button" class="ic" data-del="${i}" aria-label="刪除第 ${i+1} 筆" title="${draft.lines.length>1?"刪除這一筆":"至少要有一筆"}"${draft.lines.length>1?"":" disabled"}>${TRASH}</button></div></div>`}
 function lineRow(l,i){
  const t=T(l),k=n=>i+"-"+n,proj=PROJ[l.cat],known=Object.keys(D.kinds).filter(n=>D.kinds[n]===t),ed=!!draft.snap;
  const all=D.pres.filter(x=>x.by===(draft.by||ME)&&(x.status==="used"||(draft.id&&x.claimId===draft.id))),mine=all.filter(x=>!draft.project||x.project===Number(draft.project)),other=all.length-mine.length;
  const cats=`<option value="">請選擇</option>`+Object.entries(ORG).map(([o,cs])=>`<optgroup label="${esc(o)}">${cs.map(c=>`<option value="${esc(o+"|"+c)}"${o===l.org&&c===l.cat?" selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("");
  return`<div class="ln open" role="group" aria-label="第 ${i+1} 筆"><div class="lt"><b>第 ${i+1} 筆${ed?"，編輯中":""}</b>${!ed&&draft.lines.length>1?`<button type="button" class="btn bad" data-del="${i}">刪除這一筆</button>`:""}</div><div class="lg">
- <div class="f full"><label class="chk" style="margin-top:0"><input type="checkbox" id="i-${k("usePre")}"${l.usePre?" checked":""}>這一筆已完成付款（用預支款付的，不需匯款）</label></div>
- ${t==="pre"?F(k("preId"),"要核銷的預支單"+REQ,`<select id="i-${k("preId")}">${opt(mine.map(x=>[String(x.id),`${x.title}，預支 ${money(x.amount)}，實際使用 ${money(x.used)}`]),String(l.preId),mine.length?"請選擇預支單":"沒有可核銷的預支單")}</select><p class="hint">${mine.length?"會帶入專案和實際使用金額。":other?"":"預支款撥款後，先到「預支申請」填寫實際使用金額，才會出現在這裡。"}${other?`另有 ${other} 張屬於別的專案，要另外開請款單。`:""}</p>`,"full"):F(k("type"),"請款類型"+REQ,`<select id="i-${k("type")}">${opt(Object.entries(TYPES).filter(x=>x[0]!=="pre").map(([a,x])=>[a,x.n+"："+x.d]),l.type)}</select>`,"w2")}
+ <div class="f full"><label class="chk" style="margin-top:0"><input type="checkbox" id="i-${k("usePre")}"${l.usePre?" checked":""}>這一筆已完成付款（用預支款或零用金付的，不需匯款）</label></div>
+ ${t==="pre"?F(k("preId"),"要核銷的預支單或零用金單"+REQ,`<select id="i-${k("preId")}">${opt(mine.map(x=>[String(x.id),`${KIND[x.kind]}：${x.title}，撥款 ${money(x.amount)}，實際使用 ${money(x.used)}`]),String(l.preId),mine.length?"請選擇":"沒有可核銷的單子")}</select><p class="hint">${mine.length?"會帶入專案和實際使用金額。":other?"":"撥款後，先到「預支／零用金」填寫實際使用金額，才會出現在這裡。"}${other?`另有 ${other} 張屬於別的專案，要另外開請款單。`:""}</p>`,"full"):F(k("type"),"請款類型"+REQ,`<select id="i-${k("type")}">${opt(Object.entries(TYPES).filter(x=>x[0]!=="pre").map(([a,x])=>[a,x.n+"："+x.d]),l.type)}</select>`,"w2")}
  ${t==="advance"?F(k("payee"),"代墊人員",`<select id="i-${k("payee")}">${opt([...new Set([...D.people.filter(p=>p.on).map(p=>p.name),l.payee||ME])],l.payee||ME)}</select>`)
   :t==="vendor"||t==="labor"?F(k("payee"),(t==="vendor"?"廠商名稱":"講師／工讀姓名")+REQ,`<input id="i-${k("payee")}" list="plist" autocomplete="off" placeholder="選舊名單或直接輸入" value="${esc(l.payee)}"><datalist id="plist">${known.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`)+F(k("due"),"匯款期限",`<select id="i-${k("due")}">${opt(DUE,l.due)}</select>`):""}
  ${F(k("title"),"請款項目"+REQ,`<input id="i-${k("title")}" maxlength="40" placeholder="請輸入文字" value="${esc(l.title)}">`,"w2 br")}
@@ -628,14 +641,14 @@ function check(d){
  const e={};
  if(!d.project)e.project="請選擇專案";
  d.lines.forEach((l,i)=>{const s=(k,m)=>e[i+"-"+k]=m,t=T(l);
-  if(t==="pre"&&!preOf(l.preId))s("preId","請選擇預支單");
+  if(t==="pre"&&!preOf(l.preId))s("preId","請選擇要核銷的單子");
   if((t==="vendor"||t==="labor")&&!l.payee.trim())s("payee",t==="vendor"?"請填廠商名稱":"請填姓名");
   if(!l.title.trim())s("title","請填寫請款項目");
   if(!l.cat)s("cat","請選擇類別");if(!l.acct)s("acct","請選擇科目");
   if(!l.desc.trim())s("desc",t!=="labor"&&l.proof==="none"?"請說明無單據原因":"請填寫說明");
   if(PROJ[l.cat]&&!l.sub)s("sub","請選擇活動");
   if(!l.date)s("date","請選擇日期");else if(l.date>today()&&t!=="labor")s("date","不能晚於今天");
-  if(!posInt(l.amount))s("amount","請填大於 0 的整數");
+  if(!posInt(l.amount))s("amount","請填大於 0 的整數");else if(t==="petty"&&Number(l.amount)>LIMIT)s("amount","零用金一筆最多 2,000 元，超過請先到「預支／零用金」申請");
   if(!(Number(l.qty)>0))s("qty","須大於 0");
   if(usesInv(l)){const v=splitInv(l.invText),bad=v.filter(x=>!/^[A-Z]{2}\d{8}$/.test(x));
    if(!v.length)s("inv","請填發票號碼");else if(bad.length)s("inv",bad.join("、")+" 格式不對，應為 2 個英文字母加 8 個數字");
@@ -644,7 +657,7 @@ function check(d){
   if(l.share&&i){let j=i-1;while(j>0&&d.lines[j].share)j--;if(!d.lines[j].files.length)s("files",`第 ${j+1} 筆還沒有附件可共用`)}
   else if(!l.files.length&&(t==="labor"||l.proof!=="none"))s("files",t==="labor"?"請附上勞報單":"請附上單據")});
  const off=preUse(d).filter(x=>x.n!==x.p.used);
- if(off.length)e.sum=off.map(x=>`預支單「${x.p.title}」的明細合計 ${money(x.n)}，和實際使用金額 ${money(x.p.used)} 不同。`).join("")+"請修正明細，或到「預支申請」更新實際金額。";
+ if(off.length)e.sum=off.map(x=>`${slip(x.p)}「${x.p.title}」的明細合計 ${money(x.n)}，和實際使用金額 ${money(x.p.used)} 不同。`).join("")+"請修正明細，或到「預支／零用金」更新實際金額。";
  return e}
 /* only 有值時，只看那一筆的錯誤 */
 let only=null;
@@ -662,9 +675,9 @@ function refresh(){ // 只更新提示，不重畫輸入欄，避免打字中斷
   $("#n-"+i).innerHTML=N.join("");if($("#sb-"+i))$("#sb-"+i).hidden=!dp.length;
   $("#fl-"+i).innerHTML=l.share?"":l.files.map((f,j)=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(names[i][j])}</span><button type="button" class="link" data-rm="${i}-${j}">移除</button></li>`).join("")}
  const N=[],U=preUse(d),co=tot-U.reduce((t,x)=>t+x.n,0);
- if(d.project){const left=stat(Number(d.project)).left;$("#s-left").textContent=`專案剩餘 ${money(left)}`+(co?`，送出後剩 ${money(left-co)}`:"")+(U.length?"（預支款已扣除，不會重複扣）":"");
+ if(d.project){const left=stat(Number(d.project)).left;$("#s-left").textContent=`專案剩餘 ${money(left)}`+(co?`，送出後剩 ${money(left-co)}`:"")+(U.length?"（預支與零用金已扣除，不會重複扣）":"");
   if(co&&left-co<0)N.push(`<p class="note bad">會超出專案預算 ${money(co-left)}，仍可送出，請先和主管確認。</p>`)}else $("#s-left").textContent="";
- if(U.length)N.push(`<dl class="split"><dt>公司要匯款或已付</dt><dd class="num">${money(co)}</dd><dt>預支款已付</dt><dd class="num">${money(tot-co)}</dd></dl>`,...U.map(({p,n})=>`<p class="note${n===p.used?" ok":""}">預支單「${esc(p.title)}」實際使用 ${money(p.used)}，已填 ${money(n)}${n===p.used?(owe(p)?`，應繳回 ${money(owe(p))}`:""):n<p.used?`，還差 ${money(p.used-n)}`:`，多了 ${money(n-p.used)}`}。</p>`));
+ if(U.length)N.push(`<dl class="split"><dt>公司要匯款或已付</dt><dd class="num">${money(co)}</dd><dt>預支或零用金已付</dt><dd class="num">${money(tot-co)}</dd></dl>`,...U.map(({p,n})=>`<p class="note${n===p.used?" ok":""}">${slip(p)}「${esc(p.title)}」實際使用 ${money(p.used)}，已填 ${money(n)}${n===p.used?(owe(p)?`，應繳回 ${money(owe(p))}`:""):n<p.used?`，還差 ${money(p.used-n)}`:`，多了 ${money(n-p.used)}`}。</p>`));
  if(d.lines.some(l=>l.date&&l.date.slice(0,7)!==d.month))N.push(`<p class="note">有費用的發生日和報帳月份不同月，請確認。</p>`);
  $("#s-note").innerHTML=N.join("");$("#s-note").hidden=!N.length;
  if(Object.keys(errs).length)errs=chk();
@@ -711,7 +724,7 @@ const stepBar=(S,at,back)=>`<ol class="steps" aria-label="流程進度">${S.map(
 function steps(c){
  const pay=c.lines.some(l=>TYPES[l.type].pay),at={returned:0,amtrev:1,docrev:2,topay:3,paid:4,closed:4}[c.status],k=c.ok||{};
  return stepBar([["同仁送出",c.by],["會計審金額",k.amt?.w.split(" ")[1]],["會計行政審書面",k.doc?.w.split(" ")[1]],pay?["出納匯款",roc(c.lines.map(l=>l.payDate).sort().at(-1))]:["結案","不需匯款"]],at,c.status==="returned")}
-const who=l=>{const p=preOf(l.preId);return p?`已用預支款付清，不需匯款（預支單「${p.title}」）`:TYPES[l.type].n+(l.payee?"，匯給 "+l.payee:"")};
+const who=l=>{const p=preOf(l.preId);return p?`已用${KIND[p.kind]}付清，不需匯款（${slip(p)}「${p.title}」）`:TYPES[l.type].n+(l.payee?"，匯給 "+l.payee:"")};
 const fileList=l=>l.share?"<li>附件與上一筆共用</li>":l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>";
 /* 審核用的單筆內容：會計看金額，會計行政看書面 */
 function reviewItem(c,l,i){
@@ -743,7 +756,7 @@ function detail(id){
   ${l.split?`<p class="note" style="margin-top:6px">申請人註明：同一張發票拆成多筆。</p>`:""}<ul class="files">${fileList(l)}</ul></div>`;
  $("#dlg").className=rev?"wide":"";
  $("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>${esc(c.title)}</h3><p class="big num">${money(c.amount)}</p></div><span class="st ${c.status}">${ST[c.status]}</span><button class="btn" data-act="close">關閉</button></div>
- ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}${K.map(p=>{const L=c.lines.filter(l=>l.preId===p.id);return`<p class="note ok">${L.length===c.lines.length?"整張單":"第 "+c.lines.flatMap((l,i)=>l.preId===p.id?[i+1]:[]).join("、")+" 筆"}已用預支款付清，<b>不需匯款</b>。預支單「${esc(p.title)}」預支 ${money(p.amount)}，實際使用 ${money(p.used)}${owe(p)?`，${p.backDate?"已繳回":"應繳回"} ${money(owe(p))}`:""}。</p>`}).join("")}
+ ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}${K.map(p=>{const L=c.lines.filter(l=>l.preId===p.id);return`<p class="note ok">${L.length===c.lines.length?"整張單":"第 "+c.lines.flatMap((l,i)=>l.preId===p.id?[i+1]:[]).join("、")+" 筆"}已用${KIND[p.kind]}付清，<b>不需匯款</b>。${slip(p)}「${esc(p.title)}」撥款 ${money(p.amount)}，實際使用 ${money(p.used)}${owe(p)?`，${p.backDate?"已繳回":"應繳回"} ${money(owe(p))}`:""}。</p>`}).join("")}
  ${steps(c)}
  <dl>${R.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
  <div><b>請款內容，共 ${c.lines.length} 筆</b>${rev&&c.lines.some(l=>l.files.some(f=>!f.url))?`<p class="hint">樣稿的附件只能在剛上傳時開啟，重新整理後只留檔名。</p>`:""}<div style="margin-top:8px">${c.lines.map(rev?(l,i)=>reviewItem(c,l,i):item).join("")}</div></div>
@@ -758,7 +771,7 @@ function bank(n){
  $("#dlg").showModal();$("#bk").focus()}
 function csv(){
  const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
- const rows=[["類型","收款人","匯款帳號","筆數","金額","項目"],...groups().map(g=>[g.type==="pre"?"預支撥款":TYPES[g.type].n,g.payee,D.payees[g.payee]||"缺帳號",g.items.length,sum(g.items),g.items.map(x=>x.title).join("、")])];
+ const rows=[["類型","收款人","匯款帳號","筆數","金額","項目"],...groups().map(g=>[payName(g.type),g.payee,g.type==="petty"?"付現金":D.payees[g.payee]||"缺帳號",g.items.length,sum(g.items),g.items.map(x=>x.title).join("、")])];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}));a.download="待匯清單_"+roc(today()).replaceAll("/","")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("已下載待匯清單")}
 
 /* ---------- 操作 ---------- */
@@ -777,7 +790,7 @@ document.addEventListener("click",ev=>{
  else if(x.popen)preDetail(Number(x.popen));
  else if(x.pedit)preForm(Number(x.pedit));
  else if(x.psettle)settle(Number(x.psettle));
- else if(x.pok){const p=preOf(x.pok);if(role!=="lead"||p.status!=="leadrev")return;p.status="topay";p.lead={t:today(),w:whom()};log(p,"審核通過");save();$("#dlg").close();render();toast("已通過，交給出納撥款")}
+ else if(x.pok){const p=preOf(x.pok);if(role!=="lead"||p.status!=="leadrev")return;const turn=p.kind==="pre"&&p.amount<=LIMIT;p.status="topay";p.lead={t:today(),w:whom()};if(turn){p.kind="petty";p.from="pre"}log(p,turn?"同意，轉成零用金申請單":"審核通過");save();$("#dlg").close();render();toast(turn?"已轉成零用金，交給出納撥付":p.kind==="petty"?"已通過，交給出納撥付零用金":"已通過，交給出納撥款")}
  else if(x.pret){const r=askWhy(b,"[data-pok]");if(!r)return;const p=preOf(x.pret);p.status="returned";p.reason=r;log(p,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
  else if(x.pundo){const p=preOf(x.pundo);if(p.status!=="open")return;p.status="topay";p.payDate="";log(p,"取消撥款");save();$("#dlg").close();render();toast("已退回待匯清單")}
  else if(x.kundo){const p=preOf(x.kundo);if(role!=="cash"||!p.backDate)return;p.status="refund";p.backDate="";log(p,"取消收回");save();$("#dlg").close();render();toast("已改回待繳回")}
@@ -805,9 +818,9 @@ document.addEventListener("click",ev=>{
  else if(x.act==="acc"){showAcc=!showAcc;keep()}
  else if(x.act==="csv")csv();
  else if(x.act==="reset"){if(confirm("要清除你在樣稿裡的操作，回到最初的假資料嗎？")){D=seed();clean();save();recheck();toast("已重設")}}
- else if(x.act==="paid"){const d=$("#pd").value;if(!d||d>today()){toast("請選擇今天或之前的匯款日期");return}
-  const L=groups().filter(g=>sel.has(g.k)&&D.payees[g.payee]).flatMap(g=>g.items);if(!confirm(`確認已匯出 ${L.length} 筆、共 ${money(sum(L))}？`))return;
-  payOut(L,d);sel.clear();save();render();toast(`已標記 ${L.length} 筆為已匯款`)}
+ else if(x.act==="paid"){const d=$("#pd").value;if(!d||d>today()){toast("請選擇今天或之前的付款日期");return}
+  const L=groups().filter(g=>sel.has(g.k)&&canPay(g)).flatMap(g=>g.items);if(!confirm(`確認已付款 ${L.length} 筆、共 ${money(sum(L))}？`))return;
+  payOut(L,d);sel.clear();save();render();toast(`已標記 ${L.length} 筆為已付款`)}
 });
 /* 退件原因：第一次按先打開欄位，填好再按一次才退件 */
 function askWhy(b,okSel){const w=$("#why");if(w.hidden){w.hidden=false;b.textContent="確認退件";$(okSel).hidden=true;$("#reason").focus();return""}
@@ -823,7 +836,7 @@ function keep(){const y=scrollY,d=$("#pd")?.value;render();if(d&&$("#pd"))$("#pd
 document.addEventListener("input",e=>{
  if(e.target.id==="q"){flt.q=e.target.value;$("#list").innerHTML=allList();return}
  const m=$("#"+e.target.id+"-m");if(m)m.hidden=true;
- if(e.target.closest("#aform")){preLeft();return}
+ if(e.target.closest("#aform")){if(e.target.id==="a-kind")kindBy=true;preLeft();return}
  if(e.target.closest("#form")&&e.target.type!=="file"){pull();refresh()}});
 document.addEventListener("change",e=>{
  const t=e.target;
@@ -831,7 +844,7 @@ document.addEventListener("change",e=>{
  else if(t.id==="fm"||t.id==="fs"||t.id==="fp"){flt[t.id[1]]=t.value;$("#list").innerHTML=allList()}
  else if(t.id==="pm"){payM=t.value;keep();$("#pm").focus()}
  else if(t.dataset.sel!==undefined){const k=t.dataset.sel;t.checked?sel.add(k):sel.delete(k);keep();$$("[data-sel]").find(x=>x.dataset.sel===k).focus({preventScroll:true})}
- else if(t.dataset.all!==undefined){sel=new Set(t.checked?groups().filter(g=>D.payees[g.payee]).map(g=>g.k):[]);keep()}
+ else if(t.dataset.all!==undefined){sel=new Set(t.checked?groups().filter(canPay).map(g=>g.k):[]);keep()}
  else if(t.id==="i-files"){pull();for(const f of t.files){const ext=(f.name.split(".").pop()||"").toLowerCase(),img=f.type.startsWith("image/");if(!img&&ext!=="pdf"){toast(f.name+" 不是圖片或 PDF");continue}draft.lines[pickAt].files.push({ext,img,url:URL.createObjectURL(f)})}t.value="";refresh()}
  else if(t.id==="i-month"||t.id==="i-project"){pull();refresh()}
  else{const m=/^i-(\d+)-(usePre|preId|type|payee|cat|org|proof|date|share)$/.exec(t.id);if(!m)return;pull();const i=Number(m[1]),l=draft.lines[i];
