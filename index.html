@@ -450,10 +450,10 @@ function vPre(){const L=D.pres.filter(p=>p.by===ME).sort(byDate),o=L.filter(p=>p
  ${o?`<p class="note" style="margin-bottom:12px">有 ${o} 筆已撥款，用完後請點開填寫實際使用金額。</p>`:""}${u?`<p class="note" style="margin-bottom:12px">有 ${u} 筆等你填請款單核銷。</p>`:""}${B.length?`<p class="note" style="margin-bottom:12px">有 ${B.length} 筆餘款要繳回給出納，共 ${money(sum(B.map(p=>({amount:owe(p)}))))}。</p>`:""}${preTable(L,"還沒有申請。")}`}
 /* 出納：收回沒用完的預支款 */
 const backTable=(L,empty,done)=>L.length?`<div class="tw stack"><table><thead><tr><th>${done?"收回日期":"撥款日期"}</th><th>項目</th><th>類別</th><th>申請人</th><th class="r">撥款金額</th><th class="r">實際使用</th><th class="r">${done?"已收回":"應繳回"}</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-popen="${p.id}"><td class="nw num x">${roc(done?p.backDate:p.payDate)}</td><td class="main"><small class="no num">${noOf(p)}</small><button class="link" style="text-align:left;padding:0" data-popen="${p.id}">${esc(p.title)}</button></td><td class="nw x">${KIND[p.kind]}</td><td class="nw x">${esc(p.by)}</td><td class="r num x">${money(p.amount)}</td><td class="r num x">${money(p.used)}</td><td class="r num amtc"><b>${money(owe(p))}</b></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
-function vBack(){const L=D.pres.filter(p=>p.status==="refund").sort((a,b)=>-byDate(a,b)),K=D.pres.filter(p=>p.backDate).sort((a,b)=>b.backDate.localeCompare(a.backDate));
+function vBack(){const L=D.pres.filter(p=>p.status==="refund").sort(byDate),K=D.pres.filter(p=>p.backDate).sort((a,b)=>b.backDate.localeCompare(a.backDate)||byDate(a,b));
  return`<div class="head"><div><h2>收回餘款</h2><p class="sub">預支款和零用金核銷後沒用完的錢。確實收到後，點開確認才會結案。</p></div><p class="sub">待收回 ${L.length} 筆，共 <b class="num">${money(sum(L.map(p=>({amount:owe(p)}))))}</b></p></div>${backTable(L,"目前沒有要收回的餘款。")}
  <h3 class="kind">已收回</h3>${backTable(K,"還沒有收回紀錄。",1)}`}
-function vPreChk(){const L=D.pres.filter(p=>p.status==="leadrev").sort((a,b)=>-byDate(a,b));
+function vPreChk(){const L=D.pres.filter(p=>p.status==="leadrev").sort(byDate);
  return`<div class="head"><div><h2>審核預支／零用金</h2><p class="sub">預支款，以及標示「特殊」的申請：零用金超過 2,000 元，或預支款在 2,000 元以內。</p></div></div>${preTable(L,"目前沒有要審核的申請。")}`}
 function preForm(id){const p=preOf(id);dlg_id=id;
  dlgForm("aform",p?"修改申請":"新增申請",(p?.reason?`<p class="note bad">退件原因：${esc(p.reason)}</p>`:"")+fld("a-project","專案",`<select id="a-project">${opt(projOpts(p?.project),String(p?.project||""),"請選擇")}</select><p class="hint num" id="a-left"></p>`)+fld("a-title","項目",`<input id="a-title" maxlength="40" value="${esc(p?.title)}">`)
@@ -519,14 +519,15 @@ function go(t){tab=t;projId=0;render();scrollTo(0,0)}
 const table=(list,cols)=>list.length?`<div class="tw stack"><table><thead><tr><th>日期</th><th>請款項目</th>${cols.by?"<th>申請人</th>":""}<th>專案</th><th>類型／收款人</th><th class="r">金額</th><th>狀態</th></tr></thead><tbody>${
  list.map(c=>{const u=k=>esc([...new Set(c.lines.map(k))].filter(Boolean).join("、")),py=u(l=>l.payee);return`<tr class="click" data-open="${c.id}"><td class="nw num x">${roc(c.date)}</td><td class="main"><small class="no num">${noOf(c)}</small><button class="link" style="text-align:left;padding:0" data-open="${c.id}">${esc(c.title)}</button><small>${u(l=>l.sub||l.cat)}</small></td>${cols.by?`<td class="nw x">${esc(c.by)}</td>`:""}<td class="x">${esc(proj(c.project).name)}</td><td class="x">${u(l=>TYPES[l.type].n)}${py?`<small>${py}</small>`:""}</td><td class="r num amtc">${money(c.amount)}</td><td class="stc"><span class="st ${c.status}">${ST[c.status]}</span></td></tr>`}).join("")
  }</tbody></table></div>`:`<div class="card empty">${cols.empty}</div>`;
-const byDate=(a,b)=>b.date.localeCompare(a.date)||b.id-a.id;
+/* 所有清單都依單號由新到舊 */
+const byDate=(a,b)=>b.no.localeCompare(a.no);
 
 function vMine(){
  const L=D.claims.filter(c=>c.by===ME).sort(byDate),wait=L.filter(c=>c.status==="topay"),ret=L.filter(c=>c.status==="returned");
  return`<div class="head"><div><h2>我的請款</h2><p class="sub">等待匯款 ${wait.length} 件，共 ${money(sum(wait))}</p></div><button class="btn pri" data-tab="new">填寫請款</button></div>
  ${ret.length?`<p class="note bad" style="margin-bottom:12px">有 ${ret.length} 件被退回，點開看原因，補好後可重新送出。</p>`:""}${table(L,{empty:"還沒有請款紀錄。"})}`}
 function vCheck(){
- const g=STAGE[role],L=D.claims.filter(c=>c.status===g.st).sort((a,b)=>-byDate(a,b));
+ const g=STAGE[role],L=D.claims.filter(c=>c.status===g.st).sort(byDate);
  return`<div class="head"><div><h2>${g.n}</h2><p class="sub">${g.sub}</p></div><p class="sub">${L.length} 張待審，共 <b class="num">${money(sum(L))}</b></p></div>${table(L,{by:1,empty:"目前沒有要審核的請款單。"})}`}
 function vAll(){
  return`<div class="head"><div><h2>全部紀錄</h2></div></div>
@@ -546,11 +547,11 @@ function payItems(){return[...D.pres.filter(p=>p.status==="topay").map(p=>({type
 function groups(){
  const g=new Map();
  payItems().filter(x=>!payM||x.month===payM).forEach(x=>{const k=x.p?"p"+x.p.id:"c"+x.c.id+"|"+x.payee;if(!g.has(k))g.set(k,{k,src:x.p||x.c,at:x.at,type:x.type,payee:x.payee,items:[]});g.get(k).items.push(x)});
- return[...g.values()].sort((a,b)=>a.src.no.localeCompare(b.src.no))}
+ return[...g.values()].sort((a,b)=>byDate(a.src,b.src))}
 /* 零用金由出納付現，不需要匯款帳號 */
 const canPay=g=>g.type==="petty"||!!D.payees[g.payee], payName=t=>t==="pre"?"預支撥款":t==="petty"?"零用金撥付":TYPES[t].n;
 function vPay(){
- const cash=role==="cash",G=groups(),all=G.flatMap(g=>g.items),miss=G.filter(g=>!canPay(g)),ms=[...new Set(payItems().map(x=>x.month))].sort(),K=[...new Set(G.map(g=>g.src))];
+ const cash=role==="cash",G=groups(),all=G.flatMap(g=>g.items),miss=G.filter(g=>!canPay(g)),ms=[...new Set(payItems().map(x=>x.month))].sort().reverse(),K=[...new Set(G.map(g=>g.src))];
  return`<div class="head"><div><h2>待匯清單</h2><p class="sub">${K.length} 張單，要付款 ${G.length} 次，共 <b class="num">${money(sum(all))}</b></p></div>
   <label class="sub">報帳月份<select id="pm">${opt(ms.map(m=>[m,rocM(m)]),payM,"全部未匯（含前月）")}</select></label>
   <button class="btn" data-act="acc" aria-pressed="${showAcc}">${showAcc?"隱藏帳號":"顯示帳號"}</button><button class="btn" data-act="csv"${G.length?"":" disabled"}>下載清單</button></div>
@@ -580,7 +581,7 @@ function payOne(f){
 function payOut(L,d){L.forEach(x=>{if(x.p){x.p.status="open";x.p.payDate=d;log(x.p,(x.p.kind==="petty"?"已撥付零用金，日期 ":"已撥款，匯款日 ")+roc(d))}else x.l.payDate=d});
  new Set(L.filter(x=>x.c).map(x=>x.c)).forEach(c=>{const left=c.lines.filter(l=>TYPES[l.type].pay&&!l.payDate).length;if(!left)c.status="paid";log(c,`已匯款給 ${[...new Set(L.filter(x=>x.c===c).map(x=>x.payee))].join("、")} ${money(sum(L.filter(x=>x.c===c)))}，匯款日 ${roc(d)}`+(left?`，還有 ${left} 筆未匯`:""))})}
 function vPaid(){const L=[...D.pres.filter(p=>p.payDate).map(p=>({no:noOf(p),d:p.payDate,t:p.title,y:payName(p.kind),w:p.by,amount:p.amount,at:`data-popen="${p.id}"`})),
-  ...D.claims.flatMap(c=>c.lines.filter(l=>l.payDate).map(l=>({no:noOf(c),d:l.payDate,t:l.title,y:TYPES[l.type].n,w:l.payee,amount:l.amount,at:`data-open="${c.id}"`})))].sort((a,b)=>b.d.localeCompare(a.d));
+  ...D.claims.flatMap(c=>c.lines.filter(l=>l.payDate).map(l=>({no:noOf(c),d:l.payDate,t:l.title,y:TYPES[l.type].n,w:l.payee,amount:l.amount,at:`data-open="${c.id}"`})))].sort((a,b)=>b.d.localeCompare(a.d)||b.no.localeCompare(a.no));
  return`<div class="head"><div><h2>已匯紀錄</h2><p class="sub">${L.length} 筆，共 ${money(sum(L))}。${role==="cash"?"匯錯或標錯時，點開可取消。":""}</p></div></div>${L.length?`<div class="tw stack"><table><thead><tr><th>匯款日期</th><th>項目</th><th>類型</th><th>收款人</th><th class="r">金額</th></tr></thead><tbody>${L.map(x=>`<tr class="click" ${x.at}><td class="nw num x">${roc(x.d)}</td><td class="main"><small class="no num">${x.no}</small><button class="link" style="text-align:left;padding:0" ${x.at}>${esc(x.t)}</button></td><td class="nw x">${x.y}</td><td class="x">${esc(x.w)}</td><td class="r num amtc">${money(x.amount)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">還沒有已匯款的紀錄。</div>`}`}
 
 /* ---------- 填單 ---------- */
