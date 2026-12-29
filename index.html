@@ -100,7 +100,7 @@ dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .ln.open{border:2px solid var(--pri);padding:14px 16px 16px;display:grid;gap:14px;scroll-margin-top:12px}
 .lt{display:flex;align-items:center;min-height:44px}.lt b{margin-right:auto;color:var(--pri-d)}
 .lg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}
-.lg .f{grid-column:auto}.lg .f.w2{grid-column:span 2}.lg .f.br{grid-column-start:1}.lg .f.w2.br{grid-column:1/span 2}.lg .f label:not(.chk),.lg .lab{font-size:14.5px}.lg .amt input{text-align:right}
+.lg .f{grid-column:auto}.lg .f.w2{grid-column:span 2}.lg .f.br{grid-column-start:1}.lg .f.full{grid-column:1/-1}.lg .f.w2.br{grid-column:1/span 2}.lg .f label:not(.chk),.lg .lab{font-size:14.5px}.lg .amt input{text-align:right}
 .ln.open .row{display:flex;gap:10px;justify-content:flex-end}.sv{border-color:var(--pri);color:var(--pri-d);font-weight:700}
 .ln [id^=n-]:empty{display:none}.ln [id^=n-]{display:grid;gap:8px}
 .add{display:inline-flex;align-items:center;gap:12px;border:0;background:none;color:#1f4fb5;padding:8px 10px;margin-top:12px;border-radius:8px;min-height:48px}
@@ -109,6 +109,7 @@ dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .slist{list-style:none;margin:0;padding:0;max-height:44vh;overflow-y:auto}
 .slist li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:8px 6px;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
 .slist li>span{color:var(--mute)}.slist div{overflow-wrap:anywhere}.slist small{display:block;color:var(--mute);font-size:13.5px}.slist .on{background:var(--pri-l)}
+.split{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:0!important;font-size:15px}.split dt{white-space:normal}
 .stot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);padding-top:8px}
 /* 專案預算 */
 .pj{margin-bottom:12px}.pj .head{align-items:center}.pj h3{margin-right:auto;font-size:18px}
@@ -266,7 +267,7 @@ function seed(){
  const mk=(m,d,by,type,status,lines,o={})=>{
   const date=m+"-"+(m===M?day(d):pad(d)),k=lines[0];
   lines.forEach(l=>{l.date=date;l.type=type;l.payee=type==="advance"?by:o.payee||"";l.due=o.due||DUE[0];l.payDate=o.payDate||"";if(type==="labor")l.proof="labor"});
-  const c={id:++id,by,month:m,project:k.org!==A?4:k.cat==="教育訓練"?1:["組織管理","特色方案","創新志願服務"].includes(k.cat)?2:3,preId:0,note:"",status,lines,hist:[{t:date,w:by,a:"送出申請"}]};
+  const c={id:++id,by,month:m,project:k.org!==A?4:k.cat==="教育訓練"?1:["組織管理","特色方案","創新志願服務"].includes(k.cat)?2:3,note:"",status,lines,hist:[{t:date,w:by,a:"送出申請"}]};
   if(!o.nofile)nameFiles(lines.map(l=>({...l,files:[{ext:"pdf"}]}))).forEach((n,i)=>lines[i].files=n.map(name=>({name})));
   if(["topay","paid","closed"].includes(status)){seedOk(c,"amt");seedOk(c,"doc")}
   if(status==="docrev")seedOk(c,"amt");
@@ -313,6 +314,7 @@ function nameFiles(lines){const used=new Set();return lines.map(l=>l.files.map(f
 /* ---------- 狀態 ---------- */
 let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!D||!D.claims||!D.pres)D=seed();
+D.claims.forEach(c=>{if(c.preId)c.lines.forEach(l=>{l.preId=c.preId});delete c.preId});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D,(k,v)=>k==="url"?undefined:v))}catch{}};
 const TABS={staff:[["new","填寫請款"],["mine","我的請款"],["pre","預支申請"]],
  lead:[["proj","專案預算"],["prechk","審核預支"],["new","填寫請款"],["mine","我的請款"],["pre","預支申請"]],acct:[["check","審核金額"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
@@ -323,8 +325,8 @@ let ME="",role="",tab="";
 const person=n=>D.people.find(p=>p.name===n), rolesOf=p=>Object.keys(RN).filter(k=>p.roles.includes(k));
 let draft=blank(),errs={},sel=new Set(),open=new Set(),payM="",flt={q:"",m:"",s:"",p:""},showAcc=false,projId=0,dlg_id=0;
 const isStaff=()=>role==="staff"||role==="lead";
-function newLine(){return{type:"advance",payee:"",due:DUE[0],title:"",org:person(ME)?.unit||UNIT[0],cat:"",sub:"",acct:"",date:today(),desc:"",amount:"",qty:1,unit:"式",proof:"invoice",invText:"",split:false,share:false,laborNo:"",files:[]}}
-function blank(){return{month:today().slice(0,7),project:"",usePre:false,preId:"",note:"",lines:[newLine()],cur:0,snap:null}}
+function newLine(){return{type:"advance",usePre:false,preId:"",payee:"",due:DUE[0],title:"",org:person(ME)?.unit||UNIT[0],cat:"",sub:"",acct:"",date:today(),desc:"",amount:"",qty:1,unit:"式",proof:"invoice",invText:"",split:false,share:false,laborNo:"",files:[]}}
+function blank(){return{month:today().slice(0,7),project:"",note:"",lines:[newLine()],cur:0,snap:null}}
 const months=()=>[...new Set(D.claims.map(c=>c.month))].sort().reverse();
 const whom=()=>role==="staff"?ME:RN[role]+" "+ME;
 const log=(c,a)=>c.hist.push({t:today(),w:whom(),a});
@@ -390,12 +392,14 @@ function onoff(id){
 
 /* ---------- 專案預算 ---------- */
 const proj=id=>D.projects.find(p=>p.id===Number(id)), preOf=id=>D.pres.find(p=>p.id===Number(id));
+const preIds=c=>[...new Set(c.lines.map(l=>l.preId).filter(Boolean))].map(Number);
 const owe=p=>p.used===null?0:p.amount-p.used;
 /* 在途＝申請中的請款＋未結案的預支。預支核銷完成前以預支金額計；完成後實際金額計入已結案，還沒繳回的餘款留在在途 */
 function stat(id){
  const C=D.claims.filter(c=>c.project===id),run=C.filter(c=>["amtrev","docrev","topay"].includes(c.status)),done=C.filter(c=>["paid","closed"].includes(c.status)),
   pre=D.pres.filter(p=>p.project===id&&["leadrev","topay","open","used","settling","refund"].includes(p.status));
- const a=sum(run.filter(c=>!c.preId)),b=sum(pre.map(p=>({amount:p.status==="refund"?owe(p):p.amount}))),u=sum(done),budget=proj(id).budget;
+ const settled=l=>["refund","closed"].includes(preOf(l.preId).status),own=L=>L.flatMap(c=>c.lines).filter(l=>!l.preId);
+ const a=sum(own(run)),b=sum(pre.map(p=>({amount:p.status==="refund"?owe(p):p.amount}))),u=sum(own(done))+sum(C.flatMap(c=>c.lines).filter(l=>l.preId&&settled(l))),budget=proj(id).budget;
  return{run,done,pre,ret:C.filter(c=>c.status==="returned").length+D.pres.filter(p=>p.project===id&&p.status==="returned").length,a,b,u,fly:a+b,left:budget-a-b-u,budget}}
 function budgetBox(p){const s=stat(p.id),w=n=>Math.max(0,Math.min(100,n/s.budget*100));
  return`<div class="bud"><div><span>總預算</span><b class="num">${money(s.budget)}</b></div><div><span><i class="k1"></i>已結案</span><b class="num">${money(s.u)}</b></div><div><span><i class="k2"></i>在途預算</span><b class="num">${money(s.fly)}</b><small class="num">請款 ${money(s.a)}，預支 ${money(s.b)}</small></div><div><span><i></i>剩餘預算</span><b class="num${s.left<0?" neg":""}">${money(s.left)}</b></div></div>
@@ -479,8 +483,11 @@ function saveBack(id){const p=preOf(id),d=$("#k-date").value;if(role!=="cash"||p
  if(!valid(!d||d>today()?{"k-date":"請選擇今天或之前的日期"}:d<p.payDate?{"k-date":"不能早於撥款日期 "+roc(p.payDate)}:{}))return;
  p.status="closed";p.backDate=d;log(p,`已收到繳回款 ${money(owe(p))}，收到日 ${roc(d)}`);save();$("#dlg").close();render();toast("已收回，預支單結案")}
 function settle(id){const n=draft.lines.some(l=>l.title.trim()||l.amount||l.files.length);if(n&&!confirm("還有一張沒送出的請款內容，會被取代。要繼續嗎？"))return;
- draft=blank();errs={};usePre(id);$("#dlg").close();go("new")}
-function usePre(id){const p=preOf(id);draft.usePre=true;draft.preId=p?String(p.id):"";if(!p)return;draft.project=String(p.project);const l=draft.lines[0];if(draft.lines.length===1&&draft.cur===0&&!l.amount){l.amount=String(p.used);if(!l.title.trim())l.title=p.title;if(!l.desc.trim())l.desc=p.desc}}
+ draft=blank();errs={};usePre(0,id);$("#dlg").close();go("new")}
+/* 這一筆用預支款付：帶入專案，金額帶入還沒填到的部分 */
+function usePre(i,id){const p=preOf(id),l=draft.lines[i];l.usePre=true;l.preId=p?String(p.id):"";if(!p)return;draft.project=String(p.project);
+ const rest=p.used-draft.lines.reduce((t,x,j)=>t+(j!==i&&x.usePre&&Number(x.preId)===p.id?amtOf(x):0),0);
+ if(!l.amount&&rest>0)l.amount=String(rest);if(!l.title.trim())l.title=p.title;if(!l.desc.trim())l.desc=p.desc}
 
 /* ---------- 畫面 ---------- */
 function render(){
@@ -555,16 +562,14 @@ function vPaid(){const L=[...D.pres.filter(p=>p.payDate).map(p=>({d:p.payDate,t:
 /* ---------- 填單 ---------- */
 const TRASH='<svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 4.5h16M6 4.5V2h6v2.5M3 4.5V18h12V4.5M7 8v6.5M11 8v6.5"/></svg>';
 const REQ='<span class="req" aria-hidden="true">*</span>';
-const T=l=>draft.usePre?"pre":l.type, pays=l=>TYPES[T(l)].pay, amtOf=l=>/^\d+$/.test(l.amount)?Number(l.amount):0;
+const T=l=>l.usePre?"pre":l.type, lockP=()=>draft.lines.some(l=>l.usePre&&l.preId), pays=l=>TYPES[T(l)].pay, amtOf=l=>/^\d+$/.test(l.amount)?Number(l.amount):0;
 function F(k,label,html,cls=""){return`<div class="f ${cls}" data-f="${k}"><label for="i-${k}">${label}</label>${html}<p class="msg" id="e-${k}" hidden></p></div>`}
 function vNew(){
- const d=draft,p=preOf(d.preId),mine=D.pres.filter(x=>x.by===(d.by||ME)&&(x.status==="used"||(d.id&&x.claimId===d.id)));
- return`<div class="head"><div><h2>${d.id?"修改請款":"填寫請款"}</h2><p class="sub">一張請款單對應一個專案，可以填多筆，每筆的請款類型可以不同。</p></div></div>
+ const d=draft;
+ return`<div class="head"><div><h2>${d.id?"修改請款":"填寫請款"}</h2><p class="sub">一張請款單對應一個專案，可以填多筆，每筆的請款類型和付款方式可以不同。</p></div></div>
  ${d.id&&d.reason?`<p class="note bad" style="margin-bottom:12px">退件原因：${esc(d.reason)}</p>`:""}
  <form id="form" class="form" novalidate><div class="form2">
- <div class="card grid">${F("project","專案"+REQ,`<select id="i-project"${p?" disabled":""}>${opt(projOpts(d.project),String(d.project),"請選擇專案")}</select><p class="hint num" id="s-left"></p>`,"w3 m6")}${F("month","報帳月份",`<select id="i-month">${opt(monthOpts(),d.month)}</select><p class="hint">這筆錢要算在哪個月的帳，通常不用改。</p>`,"w3 m6")}
- <div class="f w6"><label class="chk" style="margin-top:0"><input type="checkbox" id="i-usePre"${d.usePre?" checked":""}>已完成付款（用預支款付的，不需匯款）</label></div>
- ${d.usePre?F("preId","要核銷的預支單"+REQ,`<select id="i-preId">${opt(mine.map(x=>[String(x.id),`${x.title}，預支 ${money(x.amount)}，實際使用 ${money(x.used)}`]),String(d.preId),mine.length?"請選擇預支單":"沒有可核銷的預支單")}</select><p class="hint">${mine.length?"會帶入專案和實際使用金額。":"預支款撥款後，先到「預支申請」填寫實際使用金額，才會出現在這裡。"}</p>`,"w6"):""}</div>
+ <div class="card grid">${F("project","專案"+REQ,`<select id="i-project"${lockP()?" disabled":""}>${opt(projOpts(d.project),String(d.project),"請選擇專案")}</select><p class="hint num" id="s-left"></p>`,"w3 m6")}${F("month","報帳月份",`<select id="i-month">${opt(monthOpts(),d.month)}</select><p class="hint">這筆錢要算在哪個月的帳，通常不用改。</p>`,"w3 m6")}</div>
  <div class="card"><h3 class="sec">請款內容</h3><div class="lines">${d.lines.map((l,i)=>i===d.cur?lineRow(l,i):lineDone(l,i)).join("")}</div>
  <button type="button" class="add" data-act="addLine"><b aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.6"><path d="M8 1v14M1 8h14"/></svg></b>新增下一筆</button>
  <input type="file" id="i-files" accept="image/*,.pdf" multiple hidden></div>
@@ -575,13 +580,15 @@ function vNew(){
 /* 收起來的一筆：只顯示重點 */
 function lineDone(l,i){
  const t=T(l),pf=t==="labor"?"勞報單":l.proof==="invoice"?"發票 "+splitInv(l.invText).join("、"):PROOF[l.proof];
- return`<div class="ln done" role="group" aria-label="第 ${i+1} 筆"><span class="no num">${i+1}</span><div class="m"><b>${esc(l.title.trim()||"未填項目")}</b><small>${esc([TYPES[t].n,TYPES[t].pay?(t==="advance"?l.payee||ME:l.payee):"",l.cat,l.acct].filter(Boolean).join("／"))}</small><small class="num">${roc(l.date)}　${esc(pf)}　${l.share?"與上一筆共用附件":"附件 "+l.files.length+" 個"}</small></div>
+ return`<div class="ln done" role="group" aria-label="第 ${i+1} 筆"><span class="no num">${i+1}</span><div class="m"><b>${esc(l.title.trim()||"未填項目")}</b><small>${esc([TYPES[t].n,t==="pre"?"不需匯款，預支單「"+(preOf(l.preId)?.title||"未選")+"」":TYPES[t].pay?(t==="advance"?l.payee||ME:l.payee):"",l.cat,l.acct].filter(Boolean).join("／"))}</small><small class="num">${roc(l.date)}　${esc(pf)}　${l.share?"與上一筆共用附件":"附件 "+l.files.length+" 個"}</small></div>
  <b class="num a">${money(amtOf(l))}</b><div class="bt"><button type="button" class="btn" data-ed="${i}" aria-label="編輯第 ${i+1} 筆">編輯</button><button type="button" class="ic" data-del="${i}" aria-label="刪除第 ${i+1} 筆" title="${draft.lines.length>1?"刪除這一筆":"至少要有一筆"}"${draft.lines.length>1?"":" disabled"}>${TRASH}</button></div></div>`}
 function lineRow(l,i){
  const t=T(l),k=n=>i+"-"+n,proj=PROJ[l.cat],known=Object.keys(D.kinds).filter(n=>D.kinds[n]===t),ed=!!draft.snap;
+ const all=D.pres.filter(x=>x.by===(draft.by||ME)&&(x.status==="used"||(draft.id&&x.claimId===draft.id))),mine=all.filter(x=>!draft.project||x.project===Number(draft.project)),other=all.length-mine.length;
  const cats=`<option value="">請選擇</option>`+Object.entries(ORG).map(([o,cs])=>`<optgroup label="${esc(o)}">${cs.map(c=>`<option value="${esc(o+"|"+c)}"${o===l.org&&c===l.cat?" selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("");
  return`<div class="ln open" role="group" aria-label="第 ${i+1} 筆"><div class="lt"><b>第 ${i+1} 筆${ed?"，編輯中":""}</b>${!ed&&draft.lines.length>1?`<button type="button" class="btn bad" data-del="${i}">刪除這一筆</button>`:""}</div><div class="lg">
- ${t==="pre"?"":F(k("type"),"請款類型"+REQ,`<select id="i-${k("type")}">${opt(Object.entries(TYPES).filter(x=>x[0]!=="pre").map(([a,x])=>[a,x.n+"："+x.d]),l.type)}</select>`,"w2")}
+ <div class="f full"><label class="chk" style="margin-top:0"><input type="checkbox" id="i-${k("usePre")}"${l.usePre?" checked":""}>這一筆已完成付款（用預支款付的，不需匯款）</label></div>
+ ${t==="pre"?F(k("preId"),"要核銷的預支單"+REQ,`<select id="i-${k("preId")}">${opt(mine.map(x=>[String(x.id),`${x.title}，預支 ${money(x.amount)}，實際使用 ${money(x.used)}`]),String(l.preId),mine.length?"請選擇預支單":"沒有可核銷的預支單")}</select><p class="hint">${mine.length?"會帶入專案和實際使用金額。":other?"":"預支款撥款後，先到「預支申請」填寫實際使用金額，才會出現在這裡。"}${other?`另有 ${other} 張屬於別的專案，要另外開請款單。`:""}</p>`,"full"):F(k("type"),"請款類型"+REQ,`<select id="i-${k("type")}">${opt(Object.entries(TYPES).filter(x=>x[0]!=="pre").map(([a,x])=>[a,x.n+"："+x.d]),l.type)}</select>`,"w2")}
  ${t==="advance"?F(k("payee"),"代墊人員",`<select id="i-${k("payee")}">${opt([...new Set([...D.people.filter(p=>p.on).map(p=>p.name),l.payee||ME])],l.payee||ME)}</select>`)
   :t==="vendor"||t==="labor"?F(k("payee"),(t==="vendor"?"廠商名稱":"講師／工讀姓名")+REQ,`<input id="i-${k("payee")}" list="plist" autocomplete="off" placeholder="選舊名單或直接輸入" value="${esc(l.payee)}"><datalist id="plist">${known.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`)+F(k("due"),"匯款期限",`<select id="i-${k("due")}">${opt(DUE,l.due)}</select>`):""}
  ${F(k("title"),"請款項目"+REQ,`<input id="i-${k("title")}" maxlength="40" placeholder="請輸入文字" value="${esc(l.title)}">`,"w2 br")}
@@ -602,11 +609,11 @@ function lineRow(l,i){
 function monthOpts(){const b=new Date();b.setDate(1);const r=new Set([draft.month]);for(let i=-1;i<12;i++){const d=new Date(b.getFullYear(),b.getMonth()-i,1);r.add(d.getFullYear()+"-"+pad(d.getMonth()+1))}return[...r].sort().reverse().map(m=>[m,rocM(m)])}
 const half=s=>s.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[$,\s]/g,"");
 function pull(){ // 讀回表單內容
- for(const k of["project","month","note","preId"]){const e=$("#i-"+k);if(e)draft[k]=e.value}
+ for(const k of["project","month","note"]){const e=$("#i-"+k);if(e)draft[k]=e.value}
  const i=draft.cur,l=draft.lines[i];if(!l)return;const g=n=>$(`#i-${i}-${n}`);
- for(const n of["type","payee","due","title","acct","date","desc","sub","qty","unit","proof"])if(g(n))l[n]=g(n).value;
+ for(const n of["type","preId","payee","due","title","acct","date","desc","sub","qty","unit","proof"])if(g(n))l[n]=g(n).value;
  if(g("amount"))l.amount=half(g("amount").value);if(g("inv"))l.invText=g("inv").value;
- if(g("split"))l.split=g("split").checked;if(g("share"))l.share=g("share").checked}
+ if(g("usePre"))l.usePre=g("usePre").checked;if(g("split"))l.split=g("split").checked;if(g("share"))l.share=g("share").checked}
 const usesInv=l=>T(l)!=="labor"&&l.proof==="invoice";
 /* 找出已用過同一張發票的紀錄：其他請款單，以及這張單前面的列 */
 function dups(d,i){const l=d.lines[i];if(!usesInv(l))return[];const v=splitInv(l.invText),hit=a=>a.some(x=>v.includes(x));
@@ -615,11 +622,13 @@ function dups(d,i){const l=d.lines[i];if(!usesInv(l))return[];const v=splitInv(l
 function laborNos(d){const used=D.claims.filter(c=>c.id!==d.id).flatMap(c=>c.lines.map(l=>l.laborNo)),lab=l=>T(l)==="labor"&&l.date,keep=l=>lab(l)&&l.laborNo&&l.laborNo.startsWith(dkey(l.date));
  d.lines.forEach(l=>{if(keep(l))used.push(l.laborNo)});
  return d.lines.map(l=>{if(!lab(l))return"";if(keep(l))return l.laborNo;const p=dkey(l.date),n=p+pad(Math.max(0,...used.filter(x=>x.startsWith(p)).map(x=>Number(x.slice(-4))))+1,4);used.push(n);return n})}
+/* 這張單用到的預支單，以及各自已填的金額 */
+const preUse=d=>[...new Set(d.lines.filter(l=>l.usePre&&preOf(l.preId)).map(l=>Number(l.preId)))].map(id=>({p:preOf(id),n:d.lines.reduce((t,l)=>t+(l.usePre&&Number(l.preId)===id?amtOf(l):0),0)}));
 function check(d){
- const e={},p=preOf(d.preId),tot=d.lines.reduce((t,l)=>t+amtOf(l),0);
+ const e={};
  if(!d.project)e.project="請選擇專案";
- if(d.usePre&&!p)e.preId="請選擇預支單";
  d.lines.forEach((l,i)=>{const s=(k,m)=>e[i+"-"+k]=m,t=T(l);
+  if(t==="pre"&&!preOf(l.preId))s("preId","請選擇預支單");
   if((t==="vendor"||t==="labor")&&!l.payee.trim())s("payee",t==="vendor"?"請填廠商名稱":"請填姓名");
   if(!l.title.trim())s("title","請填寫請款項目");
   if(!l.cat)s("cat","請選擇類別");if(!l.acct)s("acct","請選擇科目");
@@ -634,7 +643,8 @@ function check(d){
    else if(dups(d,i).length&&!l.split)s("inv","這張發票已經登打過，不能重複請款")}
   if(l.share&&i){let j=i-1;while(j>0&&d.lines[j].share)j--;if(!d.lines[j].files.length)s("files",`第 ${j+1} 筆還沒有附件可共用`)}
   else if(!l.files.length&&(t==="labor"||l.proof!=="none"))s("files",t==="labor"?"請附上勞報單":"請附上單據")});
- if(p&&tot!==p.used)e.sum=`合計 ${money(tot)}，和預支單的實際使用金額 ${money(p.used)} 不同。請修正明細，或到「預支申請」更新實際金額。`;
+ const off=preUse(d).filter(x=>x.n!==x.p.used);
+ if(off.length)e.sum=off.map(x=>`預支單「${x.p.title}」的明細合計 ${money(x.n)}，和實際使用金額 ${money(x.p.used)} 不同。`).join("")+"請修正明細，或到「預支申請」更新實際金額。";
  return e}
 /* only 有值時，只看那一筆的錯誤 */
 let only=null;
@@ -651,10 +661,10 @@ function refresh(){ // 只更新提示，不重畫輸入欄，避免打字中斷
   if(dp.length)N.push(`<p class="note bad">發票重複：${esc(dp.join("；"))}</p>`);
   $("#n-"+i).innerHTML=N.join("");if($("#sb-"+i))$("#sb-"+i).hidden=!dp.length;
   $("#fl-"+i).innerHTML=l.share?"":l.files.map((f,j)=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(names[i][j])}</span><button type="button" class="link" data-rm="${i}-${j}">移除</button></li>`).join("")}
- const N=[],p=preOf(d.preId);
- if(d.project){const left=stat(Number(d.project)).left;$("#s-left").textContent=`專案剩餘 ${money(left)}`+(p?"（預支款已扣除，不會重複扣）":tot?`，送出後剩 ${money(left-tot)}`:"");
-  if(!p&&left-tot<0)N.push(`<p class="note bad">會超出專案預算 ${money(tot-left)}，仍可送出，請先和主管確認。</p>`)}else $("#s-left").textContent="";
- if(p)N.push(`<p class="note ok">用預支款付的，不需匯款。預支 ${money(p.amount)}，實際使用 ${money(p.used)}${p.used<p.amount?`，應繳回 ${money(p.amount-p.used)}`:""}。</p>`);
+ const N=[],U=preUse(d),co=tot-U.reduce((t,x)=>t+x.n,0);
+ if(d.project){const left=stat(Number(d.project)).left;$("#s-left").textContent=`專案剩餘 ${money(left)}`+(co?`，送出後剩 ${money(left-co)}`:"")+(U.length?"（預支款已扣除，不會重複扣）":"");
+  if(co&&left-co<0)N.push(`<p class="note bad">會超出專案預算 ${money(co-left)}，仍可送出，請先和主管確認。</p>`)}else $("#s-left").textContent="";
+ if(U.length)N.push(`<dl class="split"><dt>公司要匯款或已付</dt><dd class="num">${money(co)}</dd><dt>預支款已付</dt><dd class="num">${money(tot-co)}</dd></dl>`,...U.map(({p,n})=>`<p class="note${n===p.used?" ok":""}">預支單「${esc(p.title)}」實際使用 ${money(p.used)}，已填 ${money(n)}${n===p.used?(owe(p)?`，應繳回 ${money(owe(p))}`:""):n<p.used?`，還差 ${money(p.used-n)}`:`，多了 ${money(n-p.used)}`}。</p>`));
  if(d.lines.some(l=>l.date&&l.date.slice(0,7)!==d.month))N.push(`<p class="note">有費用的發生日和報帳月份不同月，請確認。</p>`);
  $("#s-note").innerHTML=N.join("");$("#s-note").hidden=!N.length;
  if(Object.keys(errs).length)errs=chk();
@@ -683,15 +693,16 @@ function submit(){
   const bad=[...new Set(Object.keys(errs).filter(k=>/^\d/.test(k)).map(k=>parseInt(k)))];
   if(bad.length&&!bad.includes(d.cur)){const e=errs;openLine(bad[0]);errs=e;const y=scrollY;render();scrollTo(0,y)}
   refresh();focusErr();return}
- const old=d.id&&D.claims.find(c=>c.id===d.id),pre=d.usePre?preOf(d.preId):null;
+ const old=d.id&&D.claims.find(c=>c.id===d.id);
  const nos=laborNos(d),src=d.lines.map((l,i)=>l.share&&i?{...l,files:[]}:{...l,share:false}),names=nameFiles(src);
  const lines=src.map((l,i)=>{const t=T(l),payee=!pays(l)?"":t==="advance"?l.payee||ME:l.payee.trim();if(t==="vendor"||t==="labor")D.kinds[payee]=t;
-  return{type:t,payee,due:l.due,payDate:"",org:l.org,cat:l.cat,sub:PROJ[l.cat]?l.sub:"",acct:l.acct,title:l.title.trim(),desc:l.desc.trim(),date:l.date,amount:Number(l.amount),qty:Number(l.qty),unit:l.unit,
+  return{type:t,preId:t==="pre"?Number(l.preId):0,payee,due:l.due,payDate:"",org:l.org,cat:l.cat,sub:PROJ[l.cat]?l.sub:"",acct:l.acct,title:l.title.trim(),desc:l.desc.trim(),date:l.date,amount:Number(l.amount),qty:Number(l.qty),unit:l.unit,
   proof:t==="labor"?"labor":l.proof,inv:usesInv(l)?splitInv(l.invText):[],split:l.split&&dups(d,i).length>0,share:l.share,laborNo:nos[i]||"",files:l.files.map((f,j)=>({...f,name:names[i][j]}))}});
- const c=total({id:d.id||D.next++,by:old?old.by:ME,month:d.month,project:Number(d.project),preId:pre?pre.id:0,note:d.note.trim(),status:"amtrev",lines,hist:old?old.hist:[]});
+ const c=total({id:d.id||D.next++,by:old?old.by:ME,month:d.month,project:Number(d.project),note:d.note.trim(),status:"amtrev",lines,hist:old?old.hist:[]});
  log(c,old?"修改後重新送出":"送出申請");
- if(old?.preId&&old.preId!==c.preId){const q=preOf(old.preId);q.status="used";q.claimId=0;log(q,"取消核銷，請款單改為一般請款")}
- if(pre&&(pre.claimId!==c.id||pre.status!=="settling")){pre.status="settling";pre.claimId=c.id;log(pre,"填請款單核銷")}
+ const now=preIds(c);
+ if(old)preIds(old).filter(x=>!now.includes(x)).forEach(x=>{const q=preOf(x);q.status="used";q.claimId=0;log(q,"從請款單移除，待重新核銷")});
+ now.map(preOf).forEach(q=>{if(q.claimId!==c.id||q.status!=="settling"){q.status="settling";q.claimId=c.id;log(q,"填請款單核銷")}});
  if(old)D.claims[D.claims.indexOf(old)]=c;else D.claims.push(c);
  save();draft=blank();errs={};go("mine");toast(`已送出 ${lines.length} 筆，等待會計審核金額`)}
 
@@ -700,7 +711,7 @@ const stepBar=(S,at,back)=>`<ol class="steps" aria-label="流程進度">${S.map(
 function steps(c){
  const pay=c.lines.some(l=>TYPES[l.type].pay),at={returned:0,amtrev:1,docrev:2,topay:3,paid:4,closed:4}[c.status],k=c.ok||{};
  return stepBar([["同仁送出",c.by],["會計審金額",k.amt?.w.split(" ")[1]],["會計行政審書面",k.doc?.w.split(" ")[1]],pay?["出納匯款",roc(c.lines.map(l=>l.payDate).sort().at(-1))]:["結案","不需匯款"]],at,c.status==="returned")}
-const who=l=>TYPES[l.type].n+(l.payee?"，匯給 "+l.payee:"");
+const who=l=>{const p=preOf(l.preId);return p?`已用預支款付清，不需匯款（預支單「${p.title}」）`:TYPES[l.type].n+(l.payee?"，匯給 "+l.payee:"")};
 const fileList=l=>l.share?"<li>附件與上一筆共用</li>":l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>";
 /* 審核用的單筆內容：會計看金額，會計行政看書面 */
 function reviewItem(c,l,i){
@@ -719,7 +730,7 @@ function reviewItem(c,l,i){
  ${N.map(([k,t])=>`<p class="note ${k}">${esc(t)}</p>`).join("")}
  <label class="chk"><input type="checkbox" data-tick>${STAGE[role].tick}</label></div>`}
 function detail(id){
- const c=D.claims.find(x=>x.id===id);if(!c)return;const p=preOf(c.preId);
+ const c=D.claims.find(x=>x.id===id);if(!c)return;const K=preIds(c).map(preOf);
  const R=[["申請人",c.by],["專案",proj(c.project).name],["報帳月份",rocM(c.month)],["備註",c.note]].filter(x=>x[1]);
  let act="";const g=STAGE[role],rev=g&&c.status===g.st;
  if(rev)act=`${c.by===ME?`<p class="note">這張是你自己送出的請款，建議請另一位同事審核。</p>`:""}
@@ -732,7 +743,7 @@ function detail(id){
   ${l.split?`<p class="note" style="margin-top:6px">申請人註明：同一張發票拆成多筆。</p>`:""}<ul class="files">${fileList(l)}</ul></div>`;
  $("#dlg").className=rev?"wide":"";
  $("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><h3>${esc(c.title)}</h3><p class="big num">${money(c.amount)}</p></div><span class="st ${c.status}">${ST[c.status]}</span><button class="btn" data-act="close">關閉</button></div>
- ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}${p?`<p class="note ok">預支核銷，款項已付，<b>不需匯款</b>。預支 ${money(p.amount)}，實際使用 ${money(p.used)}${p.used<p.amount?`，應繳回 ${money(p.amount-p.used)}`:""}。</p>`:""}
+ ${c.status==="returned"?`<p class="note bad">退件原因：${esc(c.reason)}</p>`:""}${K.map(p=>{const L=c.lines.filter(l=>l.preId===p.id);return`<p class="note ok">${L.length===c.lines.length?"整張單":"第 "+c.lines.flatMap((l,i)=>l.preId===p.id?[i+1]:[]).join("、")+" 筆"}已用預支款付清，<b>不需匯款</b>。預支單「${esc(p.title)}」預支 ${money(p.amount)}，實際使用 ${money(p.used)}${owe(p)?`，${p.backDate?"已繳回":"應繳回"} ${money(owe(p))}`:""}。</p>`}).join("")}
  ${steps(c)}
  <dl>${R.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
  <div><b>請款內容，共 ${c.lines.length} 筆</b>${rev&&c.lines.some(l=>l.files.some(f=>!f.url))?`<p class="hint">樣稿的附件只能在剛上傳時開啟，重新整理後只留檔名。</p>`:""}<div style="margin-top:8px">${c.lines.map(rev?(l,i)=>reviewItem(c,l,i):item).join("")}</div></div>
@@ -778,12 +789,12 @@ document.addEventListener("click",ev=>{
  else if(x.bank)bank(x.bank);
  else if(x.ok){const c=find(x.ok),g=STAGE[role];if(!g||c.status!==g.st)return;
   (c.ok??={})[g.key]={t:today(),w:whom()};c.status=role==="acct"?"docrev":c.lines.some(l=>TYPES[l.type].pay)?"topay":"closed";log(c,g.n+"通過");
-  if(c.preId&&c.status==="closed"){const p=preOf(c.preId);p.status=owe(p)?"refund":"closed";log(p,owe(p)?`核銷完成，待繳回 ${money(owe(p))}`:"核銷完成，結案")}save();$("#dlg").close();render();
+  if(role==="admin")preIds(c).map(preOf).forEach(p=>{p.status=owe(p)?"refund":"closed";log(p,owe(p)?`核銷完成，待繳回 ${money(owe(p))}`:"核銷完成，結案")});save();$("#dlg").close();render();
   toast({docrev:"金額通過，交給會計行政審核書面",topay:"書面通過，交給出納匯款",closed:"書面通過，不需匯款，已結案"}[c.status])}
  else if(x.why){const r=$("#reason");r.value=[r.value.trim(),x.why].filter(Boolean).join("；");$("#rmsg").hidden=true;r.focus()}
  else if(x.ret){const r=askWhy(b,"[data-ok]");if(!r)return;const c=find(x.ret);if(c.status!==STAGE[role]?.st)return;c.status="returned";c.reason=r;log(c,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
  else if(x.edit){const c=find(x.edit);if(draft.lines.some(l=>l.title.trim()||l.amount||l.files.length)&&!confirm("還有一張沒送出的請款內容，會被取代。要繼續嗎？"))return;
-  draft={...blank(),id:c.id,by:c.by,reason:c.reason,month:c.month,project:String(c.project),usePre:!!c.preId,preId:String(c.preId||""),note:c.note,cur:-1,lines:c.lines.map(l=>({...newLine(),...l,type:l.type==="pre"?"advance":l.type,amount:String(l.amount),invText:l.inv.join("\n"),proof:l.proof==="labor"?"invoice":l.proof,files:l.files.map(f=>({ext:f.name.split(".").pop(),...f}))}))};errs={};$("#dlg").close();go("new")}
+  draft={...blank(),id:c.id,by:c.by,reason:c.reason,month:c.month,project:String(c.project),note:c.note,cur:-1,lines:c.lines.map(l=>({...newLine(),...l,type:l.type==="pre"?"advance":l.type,usePre:!!l.preId,preId:String(l.preId||""),amount:String(l.amount),invText:l.inv.join("\n"),proof:l.proof==="labor"?"invoice":l.proof,files:l.files.map(f=>({ext:f.name.split(".").pop(),...f}))}))};errs={};$("#dlg").close();go("new")}
  else if(x.undo){const[a,i]=x.undo.split("-").map(Number),c=find(a),l=c.lines[i];l.payDate="";c.status="topay";log(c,`取消已匯款「${l.title}」`);save();$("#dlg").close();render();toast("已退回待匯清單")}
  else if(x.rm){pull();const[i,j]=x.rm.split("-").map(Number);draft.lines[i].files.splice(j,1);refresh();$(`[data-pick="${i}"]`).focus()}
  else if(x.del)delLine(Number(x.del));
@@ -823,11 +834,11 @@ document.addEventListener("change",e=>{
  else if(t.dataset.all!==undefined){sel=new Set(t.checked?groups().filter(g=>D.payees[g.payee]).map(g=>g.k):[]);keep()}
  else if(t.id==="i-files"){pull();for(const f of t.files){const ext=(f.name.split(".").pop()||"").toLowerCase(),img=f.type.startsWith("image/");if(!img&&ext!=="pdf"){toast(f.name+" 不是圖片或 PDF");continue}draft.lines[pickAt].files.push({ext,img,url:URL.createObjectURL(f)})}t.value="";refresh()}
  else if(t.id==="i-month"||t.id==="i-project"){pull();refresh()}
- else if(t.id==="i-usePre"){pull();draft.usePre=t.checked;draft.preId="";const m=D.pres.filter(p=>p.by===ME&&p.status==="used");if(t.checked&&m.length===1)usePre(m[0].id);errs={};redraw(t.checked?"#i-preId":"#i-usePre")}
- else if(t.id==="i-preId"){pull();usePre(t.value);redraw("#i-preId")}
- else{const m=/^i-(\d+)-(type|payee|cat|org|proof|date|share)$/.exec(t.id);if(!m)return;pull();const i=Number(m[1]),l=draft.lines[i];
+ else{const m=/^i-(\d+)-(usePre|preId|type|payee|cat|org|proof|date|share)$/.exec(t.id);if(!m)return;pull();const i=Number(m[1]),l=draft.lines[i];
   if(m[2]==="payee"){refresh();return}
   if(m[2]==="type")l.payee="";
+  if(m[2]==="usePre"){l.preId="";const L=D.pres.filter(p=>p.by===(draft.by||ME)&&p.status==="used"&&(!draft.project||p.project===Number(draft.project)));if(t.checked&&L.length===1)usePre(i,L[0].id)}
+  if(m[2]==="preId")usePre(i,t.value);
   if(m[2]==="cat"){const[o,c]=t.value.split("|");if(c){l.org=o;l.cat=c}else l.cat="";l.sub=""}
   if(m[2]==="org"){l.org=t.value;if(!ORG[l.org].includes(l.cat)){l.cat=ORG[l.org].length===1?ORG[l.org][0]:"";l.sub=""}}
   if(m[2]==="date"&&i===0&&l.date)draft.month=l.date.slice(0,7);
