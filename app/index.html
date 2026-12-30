@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>請款登打系統</title>
+<style>body{font:18px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#1b2832;background:#eef1f4;margin:0;display:grid;place-items:center;min-height:100vh;text-align:center}main{padding:24px}button{font:inherit;font-weight:700;color:#fff;background:#0f5c73;border:0;border-radius:8px;padding:9px 22px}</style></head>
+<body><main><p id="m" role="status">正在開啟請款系統，約需幾秒…</p><button id="b" hidden>再試一次</button></main>
+<script>
+(()=>{"use strict"; // 包起來，避免和系統畫面的變數撞名
+/* 直接連到雲端程式，不帶瀏覽器裡的 Google 帳號，所以登入幾個帳號都不影響 */
+const URL_="https://script.google.com/macros/s/AKfycbxgE9tbo0icdSns2qorm4a4HQo8VZlXpeN4bHWwT1d2Xf2-JfjDl39Mzhr-SxYu6lhS/exec";
+const ask=async q=>{const r=await fetch(URL_,{method:"POST",body:q,credentials:"omit",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"}});if(!r.ok)throw new Error(r.status);const t=await r.text();if(q!=="page"&&t[0]!=="{")throw new Error("reply");return t};
+const KEY="claim-page",old=()=>{try{return localStorage.getItem(KEY)||""}catch{return""}},keep=h=>{try{localStorage.setItem(KEY,h)}catch{}};
+const show=h=>{window.CLAIM_POST=ask;document.open();document.write(h);document.close()};
+const get=async()=>{const h=await ask("page");if(!h.includes("CLAIM_POST"))throw new Error("page");return h};
+/* 上次的畫面先顯示，同時在背景抓新的；有更新而且沒有填到一半，就自動換成新版 */
+async function start(){const o=old();
+ if(o){show(o);try{const h=await get();if(h!==o){keep(h);if(!window.claimIdle||window.claimIdle())location.reload()}}catch{}return}
+const m=document.querySelector("#m"),b=document.querySelector("#b");b.hidden=true;m.textContent="正在開啟請款系統，約需幾秒…";
+ try{const h=await get();keep(h);show(h)}
+ catch(e){m.textContent="目前連不上。請確認網路，或確認 Google 上的程式已更新並重新部署。";b.hidden=false}}
+document.querySelector("#b").onclick=start;addEventListener("load",()=>setTimeout(start,0)); // 等這一頁讀完才換畫面
+})();
+</script></body></html>
