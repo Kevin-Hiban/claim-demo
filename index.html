@@ -148,6 +148,7 @@ tr.click{cursor:pointer}tr.click:hover{background:#f4f9fb}
 .ph small{color:var(--mute);display:block;font-size:14px}.py{font-size:17px}
 .due{background:#fff4e0;border:1px solid #e8b65a;border-radius:8px;padding:8px 14px;text-align:right}.due span{display:block;font-size:14px;font-weight:700;color:#7a4a00}.due b{font-size:30px;line-height:1.25;color:#8f2d00}
 .pf{display:grid;grid-template-columns:160px minmax(0,1fr) auto;gap:6px 10px;align-items:end}.pf label{font-size:14px;font-weight:700;display:block;margin-bottom:4px}.pf input{width:100%}.pf [data-pa]{text-align:right;font-weight:700}.pf .msg{grid-column:1/-1;margin:0}
+#fbox:not([hidden]){display:grid;gap:14px}
 .kind{font-size:14px;color:var(--mute);font-weight:700;margin:20px 0 8px}
 /* 審核 */
 .det>dl{margin-top:18px!important}.det>.hist{margin-top:18px}
@@ -250,9 +251,9 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=n=>(n<0?"-$":"$")+Math.abs(Number(n||0)).toLocaleString("en-US");
 /* 單號：No.＋送出日期＋當天第幾張（001～999），請款單和預支／零用金單一起編，不會重複 */
 const noOf=x=>"No."+(x.no||"");
-function nextNo(day){const p=(day||today()).replace(/-/g,""),n=D.claims.concat(D.pres).reduce((m,x)=>x.no&&x.no.startsWith(p)?Math.max(m,Number(x.no.slice(8))):m,0)+1;if(n>999)throw Object.assign(new Error("今天的編號已經用到 999，請明天再送出"),{user:true});return p+pad(n,3)}
+function nextNo(day){const p=(day||today()).replace(/-/g,""),n=D.claims.concat(D.pres,D.funds||[]).reduce((m,x)=>x.no&&x.no.startsWith(p)?Math.max(m,Number(x.no.slice(8))):m,0)+1;if(n>999)throw Object.assign(new Error("今天的編號已經用到 999，請明天再送出"),{user:true});return p+pad(n,3)}
 /* 舊單補編號：依送出日期和先後順序 */
-function fillNo(){const day=x=>x.hist&&x.hist[0]?x.hist[0].t:x.date;D.claims.concat(D.pres).filter(x=>!x.no).sort((a,b)=>day(a).localeCompare(day(b))||a.id-b.id).forEach(x=>{x.no=nextNo(day(x))})}
+function fillNo(){const day=x=>x.hist&&x.hist[0]?x.hist[0].t:x.date;D.claims.concat(D.pres,D.funds||[]).filter(x=>!x.no).sort((a,b)=>day(a).localeCompare(day(b))||a.id-b.id).forEach(x=>{x.no=nextNo(day(x))})}
 const pad=(n,l=2)=>String(n).padStart(l,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const roc=d=>{if(!d)return"";const[y,m,x]=d.split("-");return(y-1911)+"/"+m+"/"+x};
@@ -308,7 +309,9 @@ function seed(){
   pre(6,"陳小美",3,"活動點心費","當天店家只收現金",3500,10,"leadrev",{kind:"petty",why:"店家只收現金，來不及等匯款"}),pre(7,"林大同",4,"樣品運費","寄送樣品",1200,10,"leadrev",{why:"想用匯款方式先拿到錢"})];
  const people=[["王小明",UNIT[0],["staff","lead","acct","admin","cash"]],["陳小美",UNIT[0],["staff"]],["林大同",UNIT[0],["staff","admin"]],["李小芬",UNIT[0],["acct"]],["張小華",UNIT[1],["staff","cash"]],["吳美玲",UNIT[0],["lead"]]]
   .map(([name,unit,roles],i)=>({id:i+1,name,unit,roles,on:true}));
- return{next:id+1,nextP:people.length+1,nextJ:projects.length+1,nextA:pres.length+1,people,projects,pres,claims,payees:{"王小明":"000-000000000001","陳小美":"000-000000000002","林大同":"000-000000000003","張小華":"000-000000000004","吳美玲":"000-000000000005",
+ const fund=(id,date,amount,desc,status,h)=>({id,by:"李小芬",amount,desc,need:date,date,status,payDate:status==="closed"?date:"",recvDate:status==="closed"?date:"",reason:"",hist:[{t:date,w:"會計 李小芬",a:"送出零用金申請"},...h.map(([w,a])=>({t:date,w,a}))]});
+ const funds=[fund(1,P+"-02",10000,"辦公室零用金","closed",[["出納 張小華","核可並撥款 $10,000"],["會計 李小芬","已收到，加入零用金專案"]]),fund(2,M+"-"+day(10),5000,"零用金快用完，申請補足","cashrev",[])];
+ return{funds,next:id+1,nextP:people.length+1,nextJ:projects.length+1,nextA:pres.length+1,people,projects,pres,claims,payees:{"王小明":"000-000000000001","陳小美":"000-000000000002","林大同":"000-000000000003","張小華":"000-000000000004","吳美玲":"000-000000000005",
   "範例印刷行":"000-000000000011","範例交通公司":"000-000000000012","講師甲":"000-000000000021","工讀生乙":"000-000000000022","講師丙":"000-000000000023"},
   kinds:{"範例印刷行":"vendor","範例交通公司":"vendor","新合作廠商":"vendor","講師甲":"labor","工讀生乙":"labor","講師丙":"labor"}}}
 const dkey=d=>roc(d).replaceAll("/","");
@@ -324,13 +327,14 @@ let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!D||!D.claims||!D.pres)D=seed();
 D.pres.forEach(p=>{p.kind??="pre"});
 D.claims.forEach(c=>{if(c.preId)c.lines.forEach(l=>{l.preId=c.preId});delete c.preId});
+D.funds??=seed().funds;
 fillNo();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D,(k,v)=>k==="url"?undefined:v))}catch{}};
 const TABS={staff:[["new","填寫請款"],["mine","我的請款"],["pre","預支／零用金"]],
- lead:[["proj","專案預算"],["prechk","審核預支／零用金"],["new","填寫請款"],["mine","我的請款"],["pre","預支／零用金"]],acct:[["check","審核金額"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
- admin:[["check","審核書面"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["back","收回餘款"],["paid","已匯紀錄"]]};
+ lead:[["proj","專案預算"],["prechk","審核預支／零用金"],["new","填寫請款"],["mine","我的請款"],["pre","預支／零用金"]],acct:[["check","審核金額"],["fund","零用金"],["pay","待匯清單"],["paid","已匯紀錄"],["all","全部紀錄"]],
+ admin:[["check","審核書面"],["all","全部紀錄"],["people","人員設置"]],cash:[["pay","待匯清單"],["fund","零用金撥補"],["back","收回餘款"],["paid","已匯紀錄"]]};
 const RN={staff:"同仁",lead:"同仁主管",acct:"會計",admin:"會計行政",cash:"出納"};
-const RD={staff:"填寫請款、申請預支款或零用金、查看自己的進度",lead:"管理專案預算、審核預支款和零用金，也可以自己請款",acct:"第一關：審核金額，並補匯款帳號",admin:"第二關：審核書面，並管理人員帳號",cash:"匯款並標記、撥付零用金、收回餘款"};
+const RD={staff:"填寫請款、申請預支款或零用金、查看自己的進度",lead:"管理專案預算、審核預支款和零用金，也可以自己請款",acct:"第一關：審核金額、補匯款帳號，並申請零用金",admin:"第二關：審核書面，並管理人員帳號",cash:"匯款並標記、核可零用金撥補、撥付零用金、收回餘款"};
 let ME="",role="",tab="";
 const person=n=>D.people.find(p=>p.name===n), rolesOf=p=>Object.keys(RN).filter(k=>p.roles.includes(k));
 let draft=blank(),errs={},typed={},open=new Set(),payM="",flt={q:"",m:"",s:"",p:""},showAcc=false,projId=0,dlg_id=0;
@@ -388,7 +392,7 @@ function savePerson(id){
  if(Object.keys(e).length){(e.name?$("#p-name"):e.unit?$("#p-unit"):$("[name=p-role]")).focus();return}
  if(p){
   if(ren){const o=p.name; // 改名時，請款單與匯款帳號一起跟著改
-   D.claims.forEach(c=>{if(c.by===o)c.by=name;c.lines.forEach(l=>{if(l.type==="advance"&&l.payee===o)l.payee=name})});D.pres.forEach(p=>{if(p.by===o)p.by=name});
+   D.claims.forEach(c=>{if(c.by===o)c.by=name;c.lines.forEach(l=>{if(l.type==="advance"&&l.payee===o)l.payee=name})});D.pres.concat(D.funds).forEach(p=>{if(p.by===o)p.by=name});
    if(D.payees[o]){D.payees[name]=D.payees[o];if(!D.kinds[o])delete D.payees[o]}
    draft.lines.forEach(l=>{if(l.type==="advance"&&l.payee===o)l.payee=name});if(ME===o)ME=name}
   Object.assign(p,{name,unit,roles})}
@@ -399,6 +403,58 @@ function onoff(id){
  if(p.on){if(p.name===ME){toast("不能停用自己正在使用的帳號");return}
   if(!confirm(`要停用「${p.name}」嗎？停用後不能登入，過去的請款紀錄會保留。`))return}
  p.on=!p.on;save();keep();toast(p.on?"已啟用":"已停用");$(`[data-onoff="${id}"]`).focus({preventScroll:true})}
+
+/* ---------- 零用金撥補：會計申請 → 出納核可撥款 → 會計確認收款，金額加進零用金專案 ---------- */
+const FST={cashrev:"待出納核可",paid:"待會計確認收款",closed:"已結案",returned:"已退件"},FCL={cashrev:"leadrev",paid:"refund",closed:"closed",returned:"returned"};
+/* 規則只有這一份，畫面和雲端共用。不合規則就丟出說明 */
+function fundAct(a,p){
+ const bad=(m,stale)=>{throw Object.assign(new Error(m),{user:true,stale:!!stale})},R={add:"acct",recv:"acct",ok:"cash",ret:"cash",undo:"cash"}[a];
+ if(!R||role!==R)bad("你目前的角色不能做這個動作");
+ const x=p.id?D.funds.find(f=>f.id===Number(p.id)):null;if((p.id||a!=="add")&&!x)bad("找不到這張單，請更新後再試");
+ const st={add:"returned",ok:"cashrev",ret:"cashrev",undo:"paid",recv:"paid"}[a];if(x&&x.status!==st)bad("這張單的狀態已經變了，請再確認一次。",1);
+ const day=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(new Date(v)),past=v=>day(v)&&v<=today();
+ if(a==="add"){const n=Number(p.amount),d=String(p.desc||"").trim().slice(0,120);
+  if(x&&x.by!==ME)bad("只能修改自己的申請");if(!Number.isInteger(n)||n<=0||n>99999999||!d||!day(p.need))bad("申請內容不完整");
+  const q=x||{id:D.funds.reduce((m,f)=>Math.max(m,f.id),0)+1,no:nextNo(),by:ME,hist:[]};Object.assign(q,{amount:n,desc:d,need:p.need,date:today(),status:"cashrev",payDate:"",recvDate:"",reason:""});
+  if(!x)D.funds.push(q);log(q,x?"修改後重新送出":"送出零用金申請");return}
+ if(a==="ok"){if(!past(p.date))bad("請選擇今天或之前的日期");if(Number(p.sum)!==x.amount)bad("撥款金額和申請金額不同");x.status="paid";x.payDate=p.date;log(x,`核可並撥款 ${money(x.amount)}，日期 ${roc(p.date)}`)}
+ if(a==="ret"){const r=String(p.reason||"").trim().slice(0,300);if(!r)bad("請填寫退件原因");x.status="returned";x.reason=r;log(x,"退件："+r)}
+ if(a==="undo"){x.status="cashrev";x.payDate="";log(x,"取消撥款")}
+ if(a==="recv"){if(!past(p.date))bad("請選擇今天或之前的日期");if(p.date<x.payDate)bad("不能早於撥款日期 "+roc(x.payDate));x.status="closed";x.recvDate=p.date;log(x,`已收到 ${money(x.amount)}，加入零用金專案，收到日 ${roc(p.date)}`)}}
+function fundGo(a,p,msg){try{fundAct(a,p)}catch(e){toast(e.message);return}save();dirty=false;$("#dlg").close();render();toast(msg)}
+/* 零用金專案收支：撥補加進來，付給同仁扣掉，餘款繳回再加回來 */
+function fundRows(){
+ const L=[...D.funds.filter(f=>f.status==="closed").map(f=>({d:f.recvDate,k:0,y:"撥補",no:f.no,t:f.desc,w:f.by,n:f.amount,at:`data-fopen="${f.id}"`})),
+  ...D.pres.filter(p=>p.kind==="petty"&&p.payDate).map(p=>({d:p.payDate,k:1,y:"付給同仁",no:p.no,t:p.title,w:p.by,n:-p.amount,at:`data-popen="${p.id}"`})),
+  ...D.pres.filter(p=>p.kind==="petty"&&p.backDate).map(p=>({d:p.backDate,k:2,y:"餘款繳回",no:p.no,t:p.title,w:p.by,n:owe(p),at:`data-popen="${p.id}"`}))].sort((a,b)=>a.d.localeCompare(b.d)||a.k-b.k||a.no.localeCompare(b.no));
+ let left=0;L.forEach(x=>{x.left=left+=x.n});return L.reverse()}
+function fundNums(){const L=fundRows(),s=k=>L.filter(x=>x.k===k).reduce((t,x)=>t+Math.abs(x.n),0),left=s(0)-s(1)+s(2),way=sum(D.funds.filter(f=>f.status==="paid"));
+ return`<div class="bud"><div><span>已撥補</span><b class="num">${money(s(0))}</b>${way?`<small class="num">另有 ${money(way)} 待確認收款</small>`:""}</div><div><span>已付給同仁</span><b class="num">${money(s(1))}</b></div><div><span>餘款繳回</span><b class="num">${money(s(2))}</b></div><div><span>目前餘額</span><b class="num${left<0?" neg":""}" id="fleft">${money(left)}</b></div></div>
+ ${left<0?`<p class="note" style="margin-top:12px">付出去的比撥補的多，請補登或申請零用金。</p>`:""}`}
+const fundBox=()=>`<div class="card">${fundNums()}</div>`;
+function fundLedger(){const L=fundRows();return`<h3 class="kind">收支明細</h3>`+(L.length?`<div class="tw stack"><table><thead><tr><th>日期</th><th>項目</th><th>類別</th><th>經手人</th><th class="r">金額</th><th class="r">餘額</th></tr></thead><tbody>${L.map(x=>`<tr class="click" ${x.at}><td class="nw num x">${roc(x.d)}</td><td class="main"><small class="no num">No.${x.no}</small><button class="link" style="text-align:left;padding:0" ${x.at}>${esc(x.t)}</button></td><td class="nw x">${x.y}</td><td class="nw x">${esc(x.w)}</td><td class="r num amtc">${x.n>0?"+":""}${money(x.n)}</td><td class="r num x">${money(x.left)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">還沒有收支。</div>`)}
+function vFund(){const cash=role==="cash",L=D.funds.slice().sort(byDate),w=L.filter(f=>f.status===(cash?"cashrev":"paid"));
+ return`<div class="head"><div><h2>${cash?"零用金撥補":"零用金專案"}</h2><p class="sub">${cash?"會計申請的零用金。核可並撥款後，等會計確認收到就結案。":"零用金不夠時向出納申請。收到錢後確認，金額就會加進來。"}</p></div>${cash?"":`<button class="btn pri" data-fedit="0">申請零用金</button>`}</div>
+ ${w.length?`<p class="note" style="margin-bottom:12px">有 ${w.length} 張${cash?"等你核可":"已撥款，收到錢後請點開確認"}，共 ${money(sum(w))}。</p>`:""}${fundBox()}
+ <h3 class="kind">撥補申請單</h3>${L.length?`<div class="tw stack"><table><thead><tr><th>申請日</th><th>說明</th><th>申請人</th><th class="r">金額</th><th>狀態</th></tr></thead><tbody>${L.map(f=>`<tr class="click" data-fopen="${f.id}"><td class="nw num x">${roc(f.date)}</td><td class="main"><small class="no num">${noOf(f)}</small><button class="link" style="text-align:left;padding:0" data-fopen="${f.id}">${esc(f.desc)}</button></td><td class="nw x">${esc(f.by)}</td><td class="r num amtc">${money(f.amount)}</td><td class="stc"><span class="st p-${FCL[f.status]}">${FST[f.status]}</span></td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">還沒有申請。</div>`}${fundLedger()}`}
+const fundOf=id=>D.funds.find(f=>f.id===id);
+function fundForm(id){const f=fundOf(id);dlg_id=id;
+ dlgForm("fform",f?"修改零用金申請":"申請零用金",(f?`<p class="note bad">退件原因：${esc(f.reason)}</p>`:"")+fld("f-amount","申請金額",`<input id="f-amount" inputmode="numeric" placeholder="0" value="${f?f.amount:""}">`)+fld("f-desc","用途說明",`<textarea id="f-desc" rows="2" maxlength="120">${esc(f?.desc)}</textarea>`)+fld("f-need","需要日期",`<input type="date" id="f-need" value="${f?f.need:today()}">`),f?"重新送出":"送出申請")}
+function saveFund(){const v=half($("#f-amount").value),desc=$("#f-desc").value.trim(),need=$("#f-need").value,e={};
+ if(!posInt(v))e["f-amount"]="請填大於 0 的整數";if(!desc)e["f-desc"]="請填寫用途說明";if(!need)e["f-need"]="請選擇日期";if(valid(e))fundGo("add",{id:dlg_id,amount:Number(v),desc,need},"已送出，等待出納核可")}
+function okFund(id){const f=fundOf(id),d=$("#o-date").value,v=half($("#o-sum").value),e={};
+ if(!d||d>today())e["o-date"]="請選擇今天或之前的日期";if(!v)e["o-sum"]="請輸入金額";else if(v!==String(f.amount))e["o-sum"]=`金額不符：須撥款 ${money(f.amount)}，你輸入的是 ${v}`;if(valid(e))fundGo("ok",{id,date:d,sum:Number(v)},"已核可撥款，等待會計確認收款")}
+function recvFund(id){const f=fundOf(id),d=$("#r-date").value;if(valid(!d||d>today()?{"r-date":"請選擇今天或之前的日期"}:d<f.payDate?{"r-date":"不能早於撥款日期 "+roc(f.payDate)}:{}))fundGo("recv",{id,date:d},`已結案，零用金專案增加 ${money(f.amount)}`)}
+function fundDetail(id){const f=fundOf(id);if(!f)return;let act="";const me=f.by===ME;
+ if(role==="cash"&&f.status==="cashrev")act=`${me?`<p class="note">這張是你自己的申請，建議請另一位同事核可。</p>`:""}<form id="fokform" data-id="${id}" class="card" novalidate><div id="fbox"><div class="due"><span>須撥款金額</span><b class="num">${money(f.amount)}</b></div>${fld("o-date","撥款日期",`<input type="date" id="o-date" value="${today()}" max="${today()}">`)}${fld("o-sum","撥款金額",`<input id="o-sum" inputmode="numeric" autocomplete="off" placeholder="輸入金額">`)}<div class="row" style="margin-top:12px"><button class="btn pri">核可並撥款</button></div></div>
+  <div class="f" id="why" hidden><label for="reason">退件原因</label><textarea id="reason" rows="2"></textarea><p class="msg" id="rmsg" hidden>請填寫退件原因</p></div><div class="row" style="margin-top:12px"><button type="button" class="btn bad" data-fret="${id}">退件</button></div></form>`;
+ if(role==="cash"&&f.status==="paid")act=`<div class="row"><button class="btn bad" data-fundo="${id}">取消撥款，改回待核可</button></div>`;
+ if(role==="acct"&&f.status==="paid")act=`<form id="frform" data-id="${id}" class="card" novalidate>${fld("r-date","收到日期",`<input type="date" id="r-date" value="${today()}" min="${f.payDate}" max="${today()}">`)}<div class="row" style="margin-top:12px"><button class="btn pri">確認已收到 ${money(f.amount)}，結案</button></div></form>`;
+ if(role==="acct"&&me&&f.status==="returned")act=`<div class="row"><button class="btn pri" data-fedit="${id}">修改後重送</button></div>`;
+ $("#dlg").className="";$("#dlg").innerHTML=`<div class="det"><div style="display:flex;gap:12px;align-items:start"><div style="margin-right:auto"><p class="no num">${noOf(f)}</p><h3>零用金撥補</h3><p class="big num">${money(f.amount)}</p></div><span class="st p-${FCL[f.status]}">${FST[f.status]}</span><button class="btn" data-act="close">關閉</button></div>
+ ${f.status==="returned"?`<p class="note bad">退件原因：${esc(f.reason)}</p>`:""}${stepBar([["會計申請",f.by],["出納核可撥款",roc(f.payDate)],["會計確認收款",roc(f.recvDate)]],{returned:0,cashrev:1,paid:2,closed:3}[f.status],f.status==="returned")}
+ <dl>${[["申請人",f.by],["用途",f.desc],["需要日期",roc(f.need)],["撥款日期",roc(f.payDate)],["收到日期",roc(f.recvDate)]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd class="num">${esc(b)}</dd>`).join("")}</dl>
+ <ul class="hist">${f.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>${act}</div>`;if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0}
 
 /* ---------- 專案預算 ---------- */
 const proj=id=>D.projects.find(p=>p.id===Number(id)), preOf=id=>D.pres.find(p=>p.id===Number(id));
@@ -415,6 +471,7 @@ function budgetBox(p){const s=stat(p.id),w=n=>Math.max(0,Math.min(100,n/s.budget
  return`<div class="bud"><div><span>總預算</span><b class="num">${money(s.budget)}</b></div><div><span><i class="k1"></i>已結案</span><b class="num">${money(s.u)}</b></div><div><span><i class="k2"></i>在途預算</span><b class="num">${money(s.fly)}</b><small class="num">請款 ${money(s.a)}，預支與零用金 ${money(s.b)}</small></div><div><span><i></i>剩餘預算</span><b class="num${s.left<0?" neg":""}">${money(s.left)}</b></div></div>
  <div class="barx" role="img" aria-label="已結案 ${Math.round(w(s.u))}%，在途 ${Math.round(w(s.fly))}%"><i class="k1" style="width:${w(s.u)}%"></i><i class="k2" style="width:${Math.min(w(s.fly),100-w(s.u))}%"></i></div>`}
 function vProj(){
+ if(projId===-1)return`<button class="link" data-pj="0">← 回專案列表</button><div class="head"><div><h2>零用金專案</h2></div></div>${fundBox()}${fundLedger()}`;
  const p=projId&&proj(projId);
  if(p){const s=stat(p.id);
   return`<button class="link" data-pj="0">← 回專案列表</button><div class="head"><div><h2>${esc(p.name)}${p.on?"":"（已結束）"}</h2></div><button class="btn" data-pjedit="${p.id}">編輯專案</button></div><div class="card">${budgetBox(p)}</div>
@@ -424,7 +481,8 @@ function vProj(){
   ${s.ret?`<p class="hint" style="margin-top:12px">另有 ${s.ret} 張退件中的單子，重新送出前不佔預算。</p>`:""}
   <h3 class="kind">預算異動</h3><ul class="hist card">${p.hist.map(h=>`<li><time class="num">${roc(h.t)}</time>${esc(h.w)}　${esc(h.a)}</li>`).join("")}</ul>`}
  return`<div class="head"><div><h2>專案預算</h2><p class="sub">單子送出後先算在途，結案後才算已使用。剩餘＝總預算－已結案－在途。</p></div><button class="btn pri" data-pjedit="0">新增專案</button></div>
- ${D.projects.map(p=>`<div class="card pj"><div class="head"><h3>${esc(p.name)}${p.on?"":"（已結束）"}</h3><button class="btn" data-pj="${p.id}">查看單子</button><button class="btn" data-pjedit="${p.id}">編輯</button></div>${budgetBox(p)}</div>`).join("")||`<div class="card empty">還沒有專案，請先新增。</div>`}`}
+ ${D.projects.map(p=>`<div class="card pj"><div class="head"><h3>${esc(p.name)}${p.on?"":"（已結束）"}</h3><button class="btn" data-pj="${p.id}">查看單子</button><button class="btn" data-pjedit="${p.id}">編輯</button></div>${budgetBox(p)}</div>`).join("")||`<div class="card empty">還沒有專案，請先新增。</div>`}
+ <div class="card pj"><div class="head"><h3>零用金專案</h3><button class="btn" data-pj="-1">查看收支</button></div>${fundNums()}</div>`}
 function dlgForm(id,title,html,btn="儲存"){$("#dlg").className="";$("#dlg").innerHTML=`<form class="det" id="${id}" novalidate><h3>${title}</h3>${html}<div class="row"><button type="button" class="btn" data-act="close">取消</button><button class="btn pri">${btn}</button></div></form>`;
  if(!$("#dlg").open)$("#dlg").showModal();$("#dlg").scrollTop=0;$("input:not([type=checkbox]),select,textarea",$("#dlg")).focus()}
 const fld=(id,label,html)=>`<div><label class="lab" for="${id}">${label}</label>${html}<p class="msg" id="${id}-m" hidden></p></div>`;
@@ -511,10 +569,10 @@ function render(){
  $("#user").innerHTML=ME?`<span>${esc(ME)}${role&&R.length<2?"・"+RN[role]:""}</span><button data-act="logout">登出</button>`:"";
  if(!role){$("#roles").innerHTML=$("#tabs").innerHTML="";$("#main").innerHTML=ME?vPick():vLogin();return}
  $("#roles").innerHTML=R.map(k=>`<button data-role="${k}" aria-pressed="${k===role}">${RN[k]}</button>`).join("");
- const n={check:D.claims.filter(c=>c.status===STAGE[role]?.st).length,mine:D.claims.filter(c=>c.by===ME&&c.status==="returned").length,prechk:D.pres.filter(p=>p.status==="leadrev").length,pre:D.pres.filter(p=>p.by===ME&&["open","used","returned","refund"].includes(p.status)).length,back:D.pres.filter(p=>p.status==="refund").length};
+ const n={check:D.claims.filter(c=>c.status===STAGE[role]?.st).length,mine:D.claims.filter(c=>c.by===ME&&c.status==="returned").length,prechk:D.pres.filter(p=>p.status==="leadrev").length,pre:D.pres.filter(p=>p.by===ME&&["open","used","returned","refund"].includes(p.status)).length,back:D.pres.filter(p=>p.status==="refund").length,fund:D.funds.filter(f=>role==="cash"?f.status==="cashrev":f.status==="paid"||f.status==="returned"&&f.by===ME).length};
  $("#tabs").innerHTML=TABS[role].map(([k,t])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${t}${n[k]?`（${n[k]}${k==="mine"?" 件待補":k==="pre"?" 件待辦":""}）`:""}</button>`).join("")
   +`<button data-act="reset">重設假資料</button>`;
- $("#main").innerHTML=({new:vNew,mine:vMine,proj:vProj,prechk:vPreChk,pre:vPre,back:vBack,check:vCheck,all:vAll,people:vPeople,pay:vPay,paid:vPaid})[tab]();
+ $("#main").innerHTML=({new:vNew,mine:vMine,proj:vProj,prechk:vPreChk,pre:vPre,back:vBack,fund:vFund,check:vCheck,all:vAll,people:vPeople,pay:vPay,paid:vPaid})[tab]();
  if(tab==="new")refresh();
 }
 function go(t){tab=t;projId=0;render();scrollTo(0,0)}
@@ -792,7 +850,7 @@ function csv(){
 let pickAt=0;
 const find=id=>D.claims.find(c=>c.id===Number(id));
 document.addEventListener("click",ev=>{
- const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-pj],[data-pjedit],[data-popen],[data-pedit],[data-pok],[data-pret],[data-pundo],[data-kundo],[data-psettle],[data-ed],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-why],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
+ const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-pj],[data-pjedit],[data-popen],[data-pedit],[data-pok],[data-pret],[data-pundo],[data-kundo],[data-psettle],[data-fopen],[data-fedit],[data-fret],[data-fundo],[data-ed],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-why],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
  if(x.login)login(x.login);
  else if(x.person)personForm(Number(x.person));
  else if(x.onoff)onoff(Number(x.onoff));
@@ -808,6 +866,10 @@ document.addEventListener("click",ev=>{
  else if(x.pret){const r=askWhy(b,"[data-pok]");if(!r)return;const p=preOf(x.pret);p.status="returned";p.reason=r;log(p,"退件："+r);save();$("#dlg").close();render();toast("已退件")}
  else if(x.pundo){const p=preOf(x.pundo);if(p.status!=="open")return;p.status="topay";p.payDate="";log(p,"取消撥款");save();$("#dlg").close();render();toast("已退回待匯清單")}
  else if(x.kundo){const p=preOf(x.kundo);if(role!=="cash"||!p.backDate)return;p.status="refund";p.backDate="";log(p,"取消收回");save();$("#dlg").close();render();toast("已改回待繳回")}
+ else if(x.fopen)fundDetail(Number(x.fopen));
+ else if(x.fedit)fundForm(Number(x.fedit));
+ else if(x.fundo)fundGo("undo",{id:Number(x.fundo)},"已取消撥款，回到待核可");
+ else if(x.fret){const r=askWhy(b,"#fbox");if(r)fundGo("ret",{id:Number(x.fret),reason:r},"已退件")}
  else if(x.ed)editLine(Number(x.ed));
  else if(x.act==="saveLine"){if(saveLine())redraw("[data-act=addLine]")}
  else if(x.act==="undoLine")undoLine();
@@ -873,6 +935,9 @@ document.addEventListener("submit",e=>{e.preventDefault();
  if(e.target.id==="form")submit();
  if(e.target.id==="jform")saveProj();
  if(e.target.id==="aform")savePre();
+ if(e.target.id==="fform")saveFund();
+ if(e.target.id==="fokform")okFund(Number(e.target.dataset.id));
+ if(e.target.id==="frform")recvFund(Number(e.target.dataset.id));
  if(e.target.id==="kform")saveBack(Number(e.target.dataset.id));
  if(e.target.id==="uform")saveUsed(Number(e.target.dataset.id));
  if(e.target.id==="bform"){const v=$("#bk").value.trim();if(!/^\d{3}-\d{6,16}$/.test(v)){$("#bmsg").hidden=false;return}D.payees[e.target.dataset.n]=v;save();$("#dlg").close();render();toast("帳號已儲存，出納可以匯款了")}});
