@@ -79,7 +79,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--pri);flex:none;ma
 .drop{border:1.5px dashed #9fb0ba;border-radius:8px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .files{list-style:none;padding:0;margin:8px 0 0}
 .files li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px;overflow-wrap:anywhere}
-.files li span{margin-right:auto}
+.files li span{margin-right:auto}.files li .link{flex:none;padding:6px 4px}
 .files img{width:44px;height:44px;object-fit:cover;border-radius:5px}
 .side{position:sticky;top:16px;display:grid;gap:12px}
 .side dl{margin-top:10px!important}
@@ -122,7 +122,7 @@ dt{color:var(--mute);white-space:nowrap}dd{margin:0;overflow-wrap:anywhere}
 .p-leadrev,.p-settling{background:var(--pri-l);color:var(--pri-d)}.p-topay,.p-used,.p-refund{background:var(--warn-l);color:var(--warn)}.p-open,.p-closed{background:var(--ok-l);color:var(--ok)}.p-returned{background:var(--bad-l);color:var(--bad)}
 /* 狀態 */
 .st{display:inline-block;border-radius:5px;padding:1px 9px;font-size:14px;font-weight:700;white-space:nowrap}
-.st.review{background:var(--gray-l);color:#42515b}.st.amtrev{background:var(--pri-l);color:var(--pri-d)}.st.docrev{background:#ece8f7;color:#4b3a86}.st.topay{background:var(--warn-l);color:var(--warn)}
+.st.review{background:var(--gray-l);color:#42515b}.st.uploading{background:var(--warn-l);color:var(--warn)}.st.amtrev{background:var(--pri-l);color:var(--pri-d)}.st.docrev{background:#ece8f7;color:#4b3a86}.st.topay{background:var(--warn-l);color:var(--warn)}
 .st.paid{background:var(--ok-l);color:var(--ok)}.st.closed{background:var(--ok-l);color:var(--ok)}.st.returned{background:var(--bad-l);color:var(--bad)}
 /* 清單 */
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -166,6 +166,10 @@ tr.click{cursor:pointer}tr.click:hover{background:#f4f9fb}
 /* 明細 */
 dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px));max-height:90vh;color:inherit;box-shadow:0 20px 60px #0005}
 dialog::backdrop{background:#0b1a22a6}
+#view{width:fit-content;min-width:min(320px,calc(100vw - 24px));max-width:min(960px,calc(100vw - 24px));max-height:94vh}
+.vh a.btn{color:inherit;text-decoration:none;flex:none}
+.vh{display:flex;gap:8px;align-items:center;padding:10px 10px 10px 18px;border-bottom:1px solid var(--line)}.vh b{margin-right:auto;font-size:15px;overflow-wrap:anywhere}.vh .x{padding:0;width:44px;height:44px;flex:none;display:grid;place-items:center}
+.vb img{display:block;max-width:100%;max-height:calc(94vh - 66px);margin:auto}.vb iframe{display:block;border:0;width:min(960px,calc(100vw - 24px));height:calc(94vh - 66px)}.vb p{margin:0;padding:28px 20px;text-align:center}
 .det{padding:22px}
 .det h3{font-size:20px;line-height:1.4}
 .det>*+*{margin-top:14px}
@@ -207,6 +211,7 @@ dialog::backdrop{background:#0b1a22a6}
 <nav aria-label="功能" id="nav"><div id="tabs"></div></nav>
 <main id="main"></main>
 <dialog id="dlg" aria-label="詳細視窗"></dialog>
+<dialog id="view" aria-labelledby="vname"></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -223,7 +228,7 @@ const TYPES={
  petty:{n:"零用金",d:"2,000 元以內，已付清",pay:0},
  record:{n:"只登錄不請款",d:"轉帳代繳、公司已付",pay:0},
  pre:{n:"預支／零用金核銷",d:"已用預支款或零用金付清",pay:0}};
-const ST={amtrev:"待審金額",docrev:"待審書面",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
+const ST={uploading:"附件上傳中",amtrev:"待審金額",docrev:"待審書面",returned:"已退件",topay:"待匯款",paid:"已匯款",closed:"已結案"};
 /* 預設：2,000 元以內（含）走零用金，超過走預支款。不照預設就是特殊狀況，要主管審核 */
 const LIMIT=2000, KIND={petty:"零用金",pre:"預支款"};
 /* 零用金由會計付款、收回餘款；預支款和匯款由出納處理 */
@@ -468,7 +473,7 @@ const preIds=c=>[...new Set(c.lines.map(l=>l.preId).filter(Boolean))].map(Number
 const owe=p=>p.used===null?0:p.amount-p.used;
 /* 在途＝申請中的請款＋未結案的預支。預支核銷完成前以預支金額計；完成後實際金額計入已結案，還沒繳回的餘款留在在途 */
 function stat(id){
- const C=D.claims.filter(c=>c.project===id),run=C.filter(c=>["amtrev","docrev","topay"].includes(c.status)),done=C.filter(c=>["paid","closed"].includes(c.status)),
+ const C=D.claims.filter(c=>c.project===id),run=C.filter(c=>["uploading","amtrev","docrev","topay"].includes(c.status)),done=C.filter(c=>["paid","closed"].includes(c.status)),
   pre=D.pres.filter(p=>p.project===id&&["leadrev","topay","open","used","settling","refund"].includes(p.status));
  const settled=l=>["refund","closed"].includes(preOf(l.preId).status),own=L=>L.flatMap(c=>c.lines).filter(l=>!l.preId);
  const a=sum(own(run)),b=sum(pre.map(p=>({amount:p.status==="refund"?owe(p):p.amount}))),u=sum(own(done))+sum(C.flatMap(c=>c.lines).filter(l=>l.preId&&settled(l))),budget=proj(id).budget;
@@ -801,10 +806,16 @@ function submit(){
 /* ---------- 明細 ---------- */
 const stepBar=(S,at,back)=>`<ol class="steps" aria-label="流程進度">${S.map(([n,w],i)=>{const x=back?(i?"":"back"):i<at?"done":i===at?"now":"";return`<li class="${x}"${x==="now"||x==="back"?' aria-current="step"':""}><b>${n}</b>${x==="back"?"退回修改中":x==="now"?"進行中":x==="done"?esc(w||"完成"):"未開始"}</li>`}).join("")}</ol>`;
 function steps(c){
- const pay=c.lines.some(l=>TYPES[l.type].pay),at={returned:0,amtrev:1,docrev:2,topay:3,paid:4,closed:4}[c.status],k=c.ok||{};
+ const pay=c.lines.some(l=>TYPES[l.type].pay),at={returned:0,uploading:0,amtrev:1,docrev:2,topay:3,paid:4,closed:4}[c.status],k=c.ok||{};
  return stepBar([["同仁送出",c.by],["會計審金額",k.amt?.w.split(" ")[1]],["會計行政審書面",k.doc?.w.split(" ")[1]],pay?["出納匯款",roc(c.lines.map(l=>l.payDate).sort().at(-1))]:["結案","不需匯款"]],at,c.status==="returned")}
 const who=l=>{const p=preOf(l.preId);return p?`已用${KIND[p.kind]}付清，不需匯款（${slip(p)}「${p.title}」）`:TYPES[l.type].n+(l.payee?"，匯給 "+l.payee:"")};
-const fileList=l=>l.share?"<li>附件與上一筆共用</li>":l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<a href="${f.url}" target="_blank">開啟</a>`:""}</li>`).join("")||"<li>沒有附件</li>";
+/* 附件小視窗：疊在明細上面，點外面、X 或 ESC 只關這一層 */
+function viewFile(url,name,img){
+ const none=`<p>這個檔案在這台裝置不能預覽，請按「下載」開啟。</p>`,v=$("#view");
+ v.innerHTML=`<div class="vh"><b id="vname">${esc(name)}</b><a class="btn" href="${url}" download="${esc(name)}">下載</a><button type="button" class="btn x" data-act="vclose" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg></button></div>
+ <div class="vb">${img?`<img src="${url}" alt="${esc(name)}">`:navigator.pdfViewerEnabled===false?none:`<iframe src="${url}" title="${esc(name)}"></iframe>`}</div>`;
+ const i=v.querySelector("img");if(i)i.onerror=()=>{v.querySelector(".vb").innerHTML=none};if(!v.open)v.showModal();v.querySelector(".x").focus()}
+const fileList=l=>l.share?"<li>附件與上一筆共用</li>":l.files.map(f=>`<li>${f.url&&f.img?`<img src="${f.url}" alt="">`:""}<span>${esc(f.name)}</span>${f.url?`<button type="button" class="link" data-view="${f.url}" data-name="${esc(f.name)}"${f.img?" data-img":""}>開啟</button><a class="link" href="${f.url}" download="${esc(f.name)}">下載</a>`:""}</li>`).join("")||"<li>沒有附件</li>";
 /* 審核用的單筆內容：會計看金額，會計行政看書面 */
 function reviewItem(c,l,i){
  const N=[],d=D.claims.flatMap(o=>o.lines.filter(x=>x!==l&&x.inv.some(v=>l.inv.includes(v))).map(x=>`${o.by} ${roc(x.date)}「${x.title}」${money(x.amount)}`));
@@ -857,8 +868,9 @@ function csv(){
 let pickAt=0;
 const find=id=>D.claims.find(c=>c.id===Number(id));
 document.addEventListener("click",ev=>{
- const b=ev.target.closest("[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-pj],[data-pjedit],[data-popen],[data-pedit],[data-pok],[data-pret],[data-pundo],[data-kundo],[data-psettle],[data-fopen],[data-fedit],[data-fret],[data-fundo],[data-ed],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-why],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
- if(x.login)login(x.login);
+ const b=ev.target.closest("[data-view],[data-login],[data-person],[data-onoff],[data-role],[data-tab],[data-pj],[data-pjedit],[data-popen],[data-pedit],[data-pok],[data-pret],[data-pundo],[data-kundo],[data-psettle],[data-fopen],[data-fedit],[data-fret],[data-fundo],[data-ed],[data-act],[data-open],[data-more],[data-bank],[data-ok],[data-ret],[data-why],[data-edit],[data-undo],[data-rm],[data-del],[data-pick]");if(!b||b.disabled)return;const x=b.dataset;
+ if(x.view)viewFile(x.view,x.name,"img" in x);
+ else if(x.login)login(x.login);
  else if(x.person)personForm(Number(x.person));
  else if(x.onoff)onoff(Number(x.onoff));
  else if(x.act==="logout")logout();
@@ -897,6 +909,7 @@ document.addEventListener("click",ev=>{
  else if(x.act==="addLine")addLine();
  else if(x.pick){pickAt=Number(x.pick);$("#i-files").click()}
  else if(x.act==="close")$("#dlg").close();
+ else if(x.act==="vclose")$("#view").close();
  else if(x.act==="cancelEdit"){draft=blank();errs={};go("mine")}
  else if(x.act==="acc"){showAcc=!showAcc;keep()}
  else if(x.act==="csv")csv();
@@ -910,6 +923,13 @@ let outside=false,dirty=false;
 const isOut=e=>{const r=$("#dlg").getBoundingClientRect();return e.target===$("#dlg")&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
 $("#dlg").addEventListener("pointerdown",e=>{outside=isOut(e)});
 $("#dlg").addEventListener("click",e=>{if(outside&&isOut(e)&&(!(dirty||$("#reason")?.value.trim())||confirm("剛才勾選或填寫的內容不會保留，要關閉嗎？")))$("#dlg").close()});
+let vout=false;const offView=e=>{const r=$("#view").getBoundingClientRect();return e.target===$("#view")&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+$("#view").addEventListener("pointerdown",e=>{vout=offView(e)});
+$("#view").addEventListener("click",e=>{if(vout&&offView(e))$("#view").close()});
+/* ESC 只關小視窗，下面的明細留著。點過 PDF 後按鍵會被 PDF 收走，所以把焦點拿回來 */
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#view").open){e.preventDefault();$("#view").close()}},true);
+addEventListener("blur",()=>setTimeout(()=>{if($("#view").open&&document.activeElement?.tagName==="IFRAME")$("#view .x").focus()},300));
+$("#view").addEventListener("close",()=>{$("#view").innerHTML=""});
 $("#dlg").addEventListener("input",()=>{dirty=true});
 $("#dlg").addEventListener("close",()=>{dirty=false});
 function keep(){const y=scrollY;render();scrollTo(0,y)}
