@@ -10,11 +10,19 @@ const ask=async q=>{const r=await fetch(URL_,{method:"POST",body:q,credentials:"
 const KEY="claim-page",old=()=>{try{return localStorage.getItem(KEY)||""}catch{return""}},keep=h=>{try{localStorage.setItem(KEY,h)}catch{}};
 const show=h=>{window.CLAIM_POST=ask;document.open();document.write(h);document.close()};
 const get=async()=>{const h=await ask("page");if(!h.includes("CLAIM_POST"))throw new Error("page");return h};
-/* 上次的畫面先顯示，同時在背景抓新的；有更新而且沒有填到一半，就自動換成新版 */
+/* 上次的畫面先顯示，同時在背景抓新的。有更新就等系統空下來再換；10 秒內等不到（例如正在填單），改成顯示提示 */
+let cur="",last=0,found=false;const nap=ms=>new Promise(r=>setTimeout(r,ms)),free=()=>!window.claimIdle||window.claimIdle();
+async function fresh(){last=Date.now();let h;try{h=await get()}catch{return}if(h===cur||found)return;found=true;keep(h);
+ for(let i=0;i<40;i++){if(free()){location.reload();return}await nap(250)}bar()}
+function bar(){const d=document.createElement("div"),b=document.createElement("button");d.id="newver";d.setAttribute("role","status");d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;display:flex;gap:12px;align-items:center;background:#fff4d6;color:#5c4300;border:1px solid #e0b84c;border-radius:10px;padding:10px 14px;box-shadow:0 6px 24px #0003";
+ d.append("系統有新版。先送出或記下正在填的內容，再重新整理。",b);b.type="button";b.textContent="重新整理";b.style.cssText="flex:none;font:inherit;font-weight:700;color:#fff;background:#0f5c73;border:0;border-radius:8px;padding:8px 14px;cursor:pointer";
+ b.onclick=()=>{if(free()||confirm("正在填的內容會清掉，要重新整理嗎？"))location.reload()};document.body.append(d)}
+/* 一直開著沒關的網頁：切回來時，每 5 分鐘最多檢查一次 */
+const watch=()=>addEventListener("visibilitychange",()=>{if(!document.hidden&&!found&&Date.now()-last>3e5)fresh()},true);
 async function start(){const o=old();
- if(o){show(o);try{const h=await get();if(h!==o){keep(h);if(!window.claimIdle||window.claimIdle())location.reload()}}catch{}return}
+ if(o){cur=o;show(o);watch();fresh();return}
 const m=document.querySelector("#m"),b=document.querySelector("#b");b.hidden=true;m.textContent="正在開啟請款系統，約需幾秒…";
- try{const h=await get();keep(h);show(h)}
+ try{const h=await get();keep(h);cur=h;last=Date.now();show(h);watch()}
  catch(e){m.textContent="目前連不上。請確認網路，或確認 Google 上的程式已更新並重新部署。";b.hidden=false}}
 document.querySelector("#b").onclick=start;addEventListener("load",()=>setTimeout(start,0)); // 等這一頁讀完才換畫面
 })();
